@@ -7,15 +7,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -103,29 +97,5 @@ class ReservaServiceTest {
         assertThatThrownBy(() -> solicitar(recurso(Situacao.RESERVAVEL), " JOAO@ufla.br", Perfil.DISCENTE,
                 "14:00", "15:00"))
                 .isInstanceOf(SolicitacaoRecusadaException.class);
-    }
-
-    @Test
-    void solicitacoesSimultaneasParaOMesmoHorarioConfirmamSoUma() throws Exception {
-        ExecutorService executor = Executors.newFixedThreadPool(8);
-        List<Callable<Boolean>> tarefas = new ArrayList<>();
-        for (int i = 0; i < 8; i++) {
-            String quem = "pessoa" + i + "@ufla.br";
-            tarefas.add(() -> {
-                try {
-                    solicitar(bancada, quem, Perfil.DOCENTE, "14:00", "16:00");
-                    return true;
-                } catch (ConflitoDeAgendaException e) {
-                    return false;
-                }
-            });
-        }
-        long confirmadas = 0;
-        for (Future<Boolean> resultado : executor.invokeAll(tarefas)) {
-            confirmadas += resultado.get() ? 1 : 0;
-        }
-        executor.shutdown();
-
-        assertThat(confirmadas).isEqualTo(1);
     }
 }

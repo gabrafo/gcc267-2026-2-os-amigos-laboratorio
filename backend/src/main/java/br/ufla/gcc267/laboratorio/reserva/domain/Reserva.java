@@ -16,13 +16,14 @@ public class Reserva {
     private final Periodo periodo;
     private EstadoReserva estado;
 
-    private Reserva(UUID recursoId, Solicitante solicitante, Perfil perfil, Periodo periodo) {
-        this.id = UUID.randomUUID();
+    private Reserva(UUID id, UUID recursoId, Solicitante solicitante, Perfil perfil, Periodo periodo,
+            EstadoReserva estado) {
+        this.id = id;
         this.recursoId = recursoId;
         this.solicitante = solicitante;
         this.perfil = perfil;
         this.periodo = periodo;
-        this.estado = EstadoReserva.CONFIRMADA;
+        this.estado = estado;
     }
 
     /**
@@ -49,7 +50,13 @@ public class Reserva {
         if (periodo.inicio().isAfter(agora.plusDays(ANTECEDENCIA_MAX_DIAS))) {
             throw new DadosInvalidosException("A reserva pode ser feita com no máximo 30 dias de antecedência.");
         }
-        return new Reserva(recursoId, solicitante, perfil, periodo);
+        return new Reserva(UUID.randomUUID(), recursoId, solicitante, perfil, periodo, EstadoReserva.CONFIRMADA);
+    }
+
+    /** Recria uma reserva ja gravada, sem repetir as regras de antecedencia. Uso exclusivo do repositorio. */
+    public static Reserva reconstituir(UUID id, UUID recursoId, Solicitante solicitante, Perfil perfil,
+            Periodo periodo, EstadoReserva estado) {
+        return new Reserva(id, recursoId, solicitante, perfil, periodo, estado);
     }
 
     public void cancelar(Solicitante quemCancela, LocalDateTime agora) {

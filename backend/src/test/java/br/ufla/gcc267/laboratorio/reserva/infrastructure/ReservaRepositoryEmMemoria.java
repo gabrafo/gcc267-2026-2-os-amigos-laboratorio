@@ -8,14 +8,15 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
-import org.springframework.stereotype.Repository;
-
 import br.ufla.gcc267.laboratorio.reserva.domain.Reserva;
 import br.ufla.gcc267.laboratorio.reserva.domain.ReservaRepository;
 import br.ufla.gcc267.laboratorio.reserva.domain.Solicitante;
 
-/** Guarda as reservas em memoria ate o banco de dados ser definido em ADR. */
-@Repository
+/**
+ * Repositorio em memoria para os testes que nao precisam de banco. Sem @Repository, para que a
+ * varredura de componentes dos testes de integracao nao o encontre: quem usa, importa explicitamente.
+ * Nao trava nada: a concorrencia e testada contra o PostgreSQL, em ReservaConcorrenciaTest.
+ */
 public class ReservaRepositoryEmMemoria implements ReservaRepository {
 
     private static final Comparator<Reserva> POR_INICIO = Comparator.comparing(r -> r.getPeriodo().inicio());
@@ -30,6 +31,15 @@ public class ReservaRepositoryEmMemoria implements ReservaRepository {
     @Override
     public Optional<Reserva> buscarPorId(UUID id) {
         return Optional.ofNullable(reservas.get(id));
+    }
+
+    @Override
+    public Optional<Reserva> buscarPorIdParaAlterar(UUID id) {
+        return buscarPorId(id);
+    }
+
+    @Override
+    public void travarAgenda(UUID recursoId, Solicitante solicitante) {
     }
 
     @Override
