@@ -81,8 +81,14 @@ services:
       CATALOGO_DB_PORT: "5432"
       CATALOGO_DB_USER: ${CATALOGO_DB_USER}
       CATALOGO_DB_PASSWORD: ${CATALOGO_DB_PASSWORD}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
     depends_on:
       postgres-catalogo:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]

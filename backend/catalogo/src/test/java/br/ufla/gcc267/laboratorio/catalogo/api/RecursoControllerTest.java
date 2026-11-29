@@ -2,11 +2,14 @@ package br.ufla.gcc267.laboratorio.catalogo.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Clock;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -15,12 +18,22 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import br.ufla.gcc267.laboratorio.catalogo.application.CatalogoService;
 import br.ufla.gcc267.laboratorio.catalogo.domain.Recurso;
 import br.ufla.gcc267.laboratorio.catalogo.domain.TipoRecurso;
+import br.ufla.gcc267.laboratorio.catalogo.infrastructure.PublicadorDeEventosEmMemoria;
 import br.ufla.gcc267.laboratorio.catalogo.infrastructure.RecursoRepositoryEmMemoria;
 
 // O repositorio em memoria e compartilhado entre os testes, por isso cada teste usa nomes proprios.
 @WebMvcTest(RecursoController.class)
-@Import({CatalogoService.class, RecursoRepositoryEmMemoria.class})
+@Import({CatalogoService.class, RecursoRepositoryEmMemoria.class, PublicadorDeEventosEmMemoria.class,
+        RecursoControllerTest.Relogio.class})
 class RecursoControllerTest {
+
+    @TestConfiguration
+    static class Relogio {
+        @Bean
+        Clock relogio() {
+            return Clock.systemUTC();
+        }
+    }
 
     private static final String URL = "/api/catalogo/recursos";
 
