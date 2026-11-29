@@ -1,3 +1,5 @@
+import { lerResposta } from '../compartilhado/http'
+
 export type TipoRecurso = 'LABORATORIO' | 'BANCADA' | 'EQUIPAMENTO'
 export type EstadoOperacional = 'DISPONIVEL' | 'EM_MANUTENCAO' | 'BAIXADO'
 export type AcaoEstado = 'manutencao' | 'liberacao' | 'baixa'
@@ -26,14 +28,6 @@ export const nomesDosEstados: Record<EstadoOperacional, string> = {
 }
 
 const URL = '/api/catalogo/recursos'
-
-async function lerResposta<T>(resposta: Response): Promise<T> {
-  if (!resposta.ok) {
-    const erro = await resposta.json().catch(() => null)
-    throw new Error(erro?.mensagem ?? 'Não foi possível falar com a API.')
-  }
-  return resposta.json()
-}
 
 export async function listarRecursos(): Promise<Recurso[]> {
   return lerResposta(await fetch(URL))

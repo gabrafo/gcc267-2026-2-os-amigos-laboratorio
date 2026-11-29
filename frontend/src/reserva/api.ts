@@ -1,3 +1,5 @@
+import { lerResposta } from '../compartilhado/http'
+
 export type Perfil = 'DOCENTE' | 'DISCENTE' | 'TECNICO' | 'COORDENACAO'
 export type EstadoReserva = 'CONFIRMADA' | 'CANCELADA'
 
@@ -27,14 +29,6 @@ export const nomesDosEstados: Record<EstadoReserva, string> = {
 
 const URL = '/api/reservas'
 
-async function lerResposta<T>(resposta: Response): Promise<T> {
-  if (!resposta.ok) {
-    const erro = await resposta.json().catch(() => null)
-    throw new Error(erro?.mensagem ?? 'Não foi possível falar com a API.')
-  }
-  return resposta.json()
-}
-
 export async function agendaDoRecurso(recursoId: string): Promise<Reserva[]> {
   return lerResposta(await fetch(`${URL}?recursoId=${encodeURIComponent(recursoId)}`))
 }
@@ -59,11 +53,4 @@ export async function cancelarReserva(id: string, solicitante: string): Promise<
     body: JSON.stringify({ solicitante }),
   })
   return lerResposta(resposta)
-}
-
-/** "2026-10-20T14:00:00" -> "20/10/2026 14:00". A API envia o horario do campus, sem fuso. */
-export function formatarHorario(dataHora: string) {
-  const [data, hora] = dataHora.split('T')
-  const [ano, mes, dia] = data.split('-')
-  return `${dia}/${mes}/${ano} ${hora.slice(0, 5)}`
 }
