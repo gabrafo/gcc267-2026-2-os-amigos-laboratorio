@@ -58,6 +58,22 @@ for recurso in $("${KUBECTL[@]}" -n "$NAMESPACE" get statefulsets,deployments -o
     "${KUBECTL[@]}" -n "$NAMESPACE" rollout status "$recurso" --timeout=300s
 done
 
+# Pod pronto ainda nao quer dizer Service pronto: o kube-proxy leva alguns instantes para incluir o
+# pod nas regras do Service. A verificacao sai do pod do gateway, pelo mesmo caminho das requisicoes.
+portas=(8081 8082 8083 8084)
+for i in "${!SERVICOS[@]}"; do
+    url="http://${SERVICOS[$i]}:${portas[$i]}/actuator/health/readiness"
+    for tentativa in $(seq 60); do
+        if "${KUBECTL[@]}" -n "$NAMESPACE" exec deployment/gateway -- wget -qO- "$url" > /dev/null 2>&1
+        then
+            echo "Service ${SERVICOS[$i]} encaminha para o pod"
+            break
+        fi
+        [ "$tentativa" = 60 ] && { echo "Service ${SERVICOS[$i]} nao respondeu em 60s" >&2; exit 1; }
+        sleep 1
+    done
+done
+
 cat <<FIM
 
 Sistema no ar no cluster $CLUSTER (namespace $NAMESPACE):
