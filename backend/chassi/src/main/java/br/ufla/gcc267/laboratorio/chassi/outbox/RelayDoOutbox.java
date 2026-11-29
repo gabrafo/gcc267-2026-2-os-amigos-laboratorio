@@ -29,14 +29,21 @@ public class RelayDoOutbox {
 
     private final JdbcClient jdbc;
     private final RabbitTemplate rabbit;
-    private final String tabela;
     private final String exchange;
+    private final String sqlPendentes;
+    private final String sqlMarcarPublicados;
 
     public RelayDoOutbox(JdbcClient jdbc, RabbitTemplate rabbit, OutboxProperties propriedades) {
         this.jdbc = jdbc;
         this.rabbit = rabbit;
-        this.tabela = propriedades.tabela();
         this.exchange = propriedades.exchange();
+        // O nome da tabela ja foi validado em OutboxProperties. O SQL e montado uma vez, aqui.
+        String tabela = propriedades.tabela();
+        // SKIP LOCKED: com mais de uma instancia, cada uma pega um lote diferente.
+        this.sqlPendentes = "SELECT id, tipo, routing_key, payload::text AS payload, correlation_id"
+                + " FROM " + tabela
+                + " WHERE publicado_em IS NULL ORDER BY sequencia LIMIT :lote FOR UPDATE SKIP LOCKED";
+        this.sqlMarcarPublicados = "UPDATE " + tabela + " SET publicado_em = now() WHERE id IN (:ids)";
     }
 
     private record Pendente(UUID id, String tipo, String routingKey, String payload, String correlationId) {
@@ -45,10 +52,7 @@ public class RelayDoOutbox {
     @Scheduled(fixedDelayString = "${laboratorio.outbox.intervalo-ms:1000}")
     @Transactional
     public void publicarPendentes() {
-        // SKIP LOCKED: com mais de uma instancia, cada uma pega um lote diferente.
-        List<Pendente> pendentes = jdbc.sql("SELECT id, tipo, routing_key, payload::text AS payload, correlation_id"
-                + " FROM " + tabela
-                + " WHERE publicado_em IS NULL ORDER BY sequencia LIMIT :lote FOR UPDATE SKIP LOCKED")
+        List<Pendente> pendentes = jdbc.sql(sqlPendentes)
                 .param("lote", LOTE)
                 .query((linha, numero) -> new Pendente(
                         linha.getObject("id", UUID.class),
@@ -69,7 +73,7 @@ public class RelayDoOutbox {
             return null;
         });
 
-        jdbc.sql("UPDATE " + tabela + " SET publicado_em = now() WHERE id IN (:ids)")
+        jdbc.sql(sqlMarcarPublicados)
                 .param("ids", pendentes.stream().map(Pendente::id).toList())
                 .update();
         LOG.info("{} evento(s) do Outbox publicado(s).", pendentes.size());

@@ -15,11 +15,13 @@ import br.ufla.gcc267.laboratorio.chassi.outbox.NomeDeTabela;
 public class RegistroDeMensagensProcessadas {
 
     private final JdbcClient jdbc;
-    private final String tabela;
+    private final String sqlRegistrar;
 
     public RegistroDeMensagensProcessadas(JdbcClient jdbc, String tabela) {
         this.jdbc = jdbc;
-        this.tabela = NomeDeTabela.validar(tabela);
+        // O SQL e montado uma vez, com o nome da tabela ja validado.
+        this.sqlRegistrar = "INSERT INTO " + NomeDeTabela.validar(tabela)
+                + " (mensagem_id) VALUES (:id) ON CONFLICT (mensagem_id) DO NOTHING";
     }
 
     /**
@@ -29,7 +31,7 @@ public class RegistroDeMensagensProcessadas {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean registrarSeNova(UUID mensagemId) {
-        return jdbc.sql("INSERT INTO " + tabela + " (mensagem_id) VALUES (:id) ON CONFLICT (mensagem_id) DO NOTHING")
+        return jdbc.sql(sqlRegistrar)
                 .param("id", mensagemId)
                 .update() == 1;
     }
