@@ -49,8 +49,10 @@ Não entra:
 
 1. **[Reserva]** O solicitante informa recurso, identificação, perfil, início e fim.
 2. **[Reserva]** O sistema valida o período e as regras de antecedência e duração.
-3. **[Reserva → Catálogo, síncrono]** O sistema pergunta ao Catálogo se o recurso existe e se é
-   reservável pelo perfil (SPEC 0001: disponível e perfil elegível).
+3. **[Reserva → Catálogo, síncrono, HTTP]** O sistema pergunta ao Catálogo se o recurso existe e se é
+   reservável pelo perfil (SPEC 0001: disponível e perfil elegível), pela rota de elegibilidade da
+   SPEC 0001, com *timeout*, *retry* e *circuit breaker*
+   ([ADR 0007](../adr/0007-resiliencia-na-consulta-ao-catalogo.md)).
 4. **[Reserva]** O sistema verifica o limite de reservas ativas do solicitante.
 5. **[Reserva]** O sistema verifica conflito com as reservas confirmadas do mesmo recurso.
 6. **[Reserva]** A reserva é criada no estado **Confirmada** e devolvida ao solicitante.
@@ -145,6 +147,7 @@ Erros respondem com `{ "mensagem": "..." }` em português.
 | Recurso em manutenção, baixado ou não elegível para o perfil | `422` |
 | Limite de reservas ativas atingido | `422` |
 | Período conflita com reserva confirmada do recurso | `409` |
+| Catálogo fora do ar ou sem responder a tempo ([ADR 0007](../adr/0007-resiliencia-na-consulta-ao-catalogo.md)) | `503`, nenhuma reserva criada |
 | Duas solicitações simultâneas para o mesmo horário | uma `201`, a outra `409` |
 | Duas solicitações simultâneas do mesmo solicitante que, juntas, passam do limite | uma `201`, a outra `422` |
 | Consulta sem filtro ou com os dois filtros | `400` |
@@ -185,9 +188,9 @@ Erros respondem com `{ "mensagem": "..." }` em português.
 
 - Os valores da tabela de regras são provisórios e devem ser validados com a coordenação.
 - Prioridade de aula sobre uso individual: ainda sem regra definida.
-- Quando o Catálogo virar serviço separado e estiver fora do ar no passo 3, recusar a solicitação ou
-  aceitá-la como provisória? Por enquanto a chamada é dentro do mesmo processo; a decisão será
-  registrada em ADR (ver visão de produto).
-- Efeito da manutenção de um recurso sobre reservas já confirmadas: especificação própria.
+- ~~Catálogo fora do ar no passo 3~~: decidido no
+  [ADR 0007](../adr/0007-resiliencia-na-consulta-ao-catalogo.md) — a solicitação é recusada com `503`.
+- ~~Efeito da manutenção sobre reservas já confirmadas~~: tratado na
+  [SPEC 0004](0004-manutencao-cancela-reservas.md).
 - As convenções de fuso horário e de identificação do solicitante valem para o sistema todo, não só
   para a Reserva. Sugere-se registrá-las em ADR antes da especificação de Notificação.
