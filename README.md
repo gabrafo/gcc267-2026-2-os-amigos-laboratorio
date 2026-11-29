@@ -57,6 +57,20 @@ recusadas com `503` e uma mensagem clara, e todo o resto (agenda, cancelamento, 
 continua respondendo. Com a Notificação, o Painel ou o RabbitMQ fora, as reservas seguem normalmente e
 os eventos são entregues quando eles voltam.
 
+## Telas
+
+O front-end (<http://localhost:3000>) tem quatro telas:
+
+| Tela | O que mostra |
+| --- | --- |
+| **Painel** | ocupação de cada recurso nos próximos 7 dias, a partir do *read model* (CQRS); atualiza sozinho |
+| **Catálogo** | cadastro, busca e filtros dos recursos; enviar para manutenção dispara a SAGA |
+| **Reservas** | nova reserva, agenda do recurso e as reservas de quem está usando, com cancelamento |
+| **Notificações** | avisos de reserva confirmada, cancelada ou cancelada por manutenção; atualiza sozinho |
+
+As telas seguem o tema claro ou escuro do sistema, funcionam no celular e reduzem as animações para
+quem pede menos movimento nas configurações de acessibilidade.
+
 ## Documentação
 
 | Documento | Conteúdo |
