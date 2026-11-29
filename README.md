@@ -9,25 +9,53 @@ Universidade Federal de Lavras (UFLA).
 
 ## Arquitetura
 
-O back-end é um monólito modular com três contextos delimitados — Catálogo, Reserva e Notificação —
-que serão extraídos como serviços ao longo do semestre. Cada contexto tem o próprio schema no
-PostgreSQL e não lê o schema dos outros ([ADR 0004](docs/adr/0004-postgresql-com-schema-por-contexto.md)).
+Cada contexto delimitado é um serviço, com banco próprio, atrás de um API Gateway
+([ADR 0006](docs/adr/0006-servicos-independentes-com-gateway.md)). Os serviços conversam por eventos
+no RabbitMQ; a única chamada síncrona é a da Reserva ao Catálogo.
 
 ```mermaid
 flowchart LR
-    F[Front-end<br/>React + nginx] -->|/api| C[Catálogo]
-    F -->|/api| R[Reserva]
-    F -->|/api| N[Notificação]
-    R -->|consulta síncrona| C
-    R -->|grava reserva + evento<br/>na mesma transação| O[(reserva.outbox)]
-    O -->|relay| B{{RabbitMQ<br/>reserva.eventos}}
-    B -->|fila com DLQ| N
+    F[Front-end<br/>React + nginx] -->|/api| G[API Gateway<br/>nginx]
+    G -->|/api/catalogo| C[Catálogo]
+    G -->|/api/reservas| R[Reserva]
+    G -->|/api/notificacoes| N[Notificação]
+    G -->|/api/painel| P[Painel]
+    R -->|HTTP com timeout, retry<br/>e circuit breaker| C
+    C --- DC[(catalogo)]
+    R --- DR[(reserva)]
+    N --- DN[(notificacao)]
+    P --- DP[(painel)]
+    C -->|Outbox| B{{RabbitMQ}}
+    R -->|Outbox| B
+    B -->|ManutencaoRecusada| C
+    B -->|RecursoEnviadoParaManutencao| R
+    B -->|ReservaConfirmada / Cancelada| N
+    B -->|eventos de recurso e de reserva| P
 ```
 
-A Reserva não fala com o broker: grava o evento no Outbox junto com a reserva, e um *relay* o publica
-no RabbitMQ. A Notificação consome os eventos de forma idempotente
-([ADR 0005](docs/adr/0005-rabbitmq-com-outbox-transacional.md)). Se o RabbitMQ ou a Notificação
-estiverem fora do ar, a reserva é confirmada normalmente e o aviso chega quando eles voltarem.
+| Serviço | Responsabilidade |
+| --- | --- |
+| **Catálogo** | recursos, estado operacional e elegibilidade por perfil |
+| **Reserva** | solicitação, agenda e cancelamento, sem conflito nem estouro de limite sob concorrência |
+| **Notificação** | avisos de reserva confirmada, cancelada e cancelada por manutenção, com histórico |
+| **Painel** | ocupação dos recursos, montada a partir dos eventos (CQRS) |
+
+Os padrões, e onde estão:
+
+| Padrão | Onde | Decisão |
+| --- | --- | --- |
+| *Database per Service* | um PostgreSQL por serviço | [ADR 0006](docs/adr/0006-servicos-independentes-com-gateway.md) |
+| API Gateway | `gateway/nginx.conf` | [ADR 0006](docs/adr/0006-servicos-independentes-com-gateway.md) |
+| Outbox transacional e consumidor idempotente | módulo `chassi`, usado por todos os serviços | [ADR 0005](docs/adr/0005-rabbitmq-com-outbox-transacional.md) |
+| *Timeout*, *retry* e *circuit breaker* | `ConsultaCatalogoHttp`, na Reserva | [ADR 0007](docs/adr/0007-resiliencia-na-consulta-ao-catalogo.md) |
+| SAGA coreografada com compensação | manutenção cancela reservas; recurso em uso desfaz a manutenção | [ADR 0008](docs/adr/0008-saga-coreografada-de-manutencao.md) |
+| CQRS (*read model*) | serviço Painel | [ADR 0009](docs/adr/0009-read-model-de-ocupacao.md) |
+| *Correlation-id* | gateway, chassi e o log de todos os serviços | [ADR 0006](docs/adr/0006-servicos-independentes-com-gateway.md) |
+
+**Quando um serviço cai**, o sistema degrada em vez de parar: com o Catálogo fora, novas reservas são
+recusadas com `503` e uma mensagem clara, e todo o resto (agenda, cancelamento, notificações, painel)
+continua respondendo. Com a Notificação, o Painel ou o RabbitMQ fora, as reservas seguem normalmente e
+os eventos são entregues quando eles voltam.
 
 ## Documentação
 
@@ -47,30 +75,37 @@ estiverem fora do ar, a reserva é confirmada normalmente e o aviso chega quando
 - [ADR 0003](docs/adr/0003-spec-driven-development.md) — Adotar Spec Driven Development
 - [ADR 0004](docs/adr/0004-postgresql-com-schema-por-contexto.md) — PostgreSQL, com um schema por contexto e acesso via JDBC
 - [ADR 0005](docs/adr/0005-rabbitmq-com-outbox-transacional.md) — Eventos via RabbitMQ, com Outbox transacional e consumidor idempotente
+- [ADR 0006](docs/adr/0006-servicos-independentes-com-gateway.md) — Um serviço por contexto, banco por serviço, API Gateway, chassi e correlation-id
+- [ADR 0007](docs/adr/0007-resiliencia-na-consulta-ao-catalogo.md) — *Timeout*, *retry* e *circuit breaker* na consulta ao Catálogo; `503` quando ele está fora
+- [ADR 0008](docs/adr/0008-saga-coreografada-de-manutencao.md) — SAGA coreografada para enviar um recurso para manutenção
+- [ADR 0009](docs/adr/0009-read-model-de-ocupacao.md) — *Read model* de ocupação (CQRS) alimentado por eventos
 
 ### Especificações
 
 - [SPEC 0001](docs/spec/0001-catalogo-de-recursos.md) — Catálogo de recursos
 - [SPEC 0002](docs/spec/0002-solicitar-reserva.md) — Solicitar reserva
 - [SPEC 0003](docs/spec/0003-notificacao-de-reservas.md) — Notificação de reservas
+- [SPEC 0004](docs/spec/0004-manutencao-cancela-reservas.md) — Manutenção cancela as reservas do recurso (SAGA)
+- [SPEC 0005](docs/spec/0005-painel-de-ocupacao.md) — Painel de ocupação
 
 ## Estrutura
 
 ```
 .
-├── backend/              API em Java 21 + Spring Boot 4 (Maven)
-│   └── src/main/java/…/  um pacote por contexto: catalogo/, reserva/, notificacao/
+├── backend/              Projeto Maven multi-módulo, Java 21 + Spring Boot 4
+│   ├── chassi/           código técnico comum: Outbox, consumidor idempotente, correlation-id
+│   ├── catalogo/         serviço de Catálogo (porta 8081)
+│   ├── reserva/          serviço de Reserva (porta 8082)
+│   ├── notificacao/      serviço de Notificação (porta 8083)
+│   ├── painel/           serviço do Painel de ocupação (porta 8084)
+│   └── Dockerfile        uma imagem por serviço: --build-arg SERVICO=<modulo>
+├── gateway/              configuração do API Gateway (nginx)
 ├── frontend/             Aplicação web em TypeScript + React (Vite), servida por nginx no Docker
+├── scripts/              teste de ponta a ponta contra o sistema no ar
 ├── docs/                 Documentação do projeto, ADRs e especificações
-├── docker-compose.yml    PostgreSQL, RabbitMQ, back-end e front-end
+├── docker-compose.yml    os quatro serviços, um PostgreSQL para cada, RabbitMQ, gateway e front-end
 └── .env.example          Modelo das variáveis de ambiente (o .env não é versionado)
 ```
-
-| Contexto | O que já faz |
-| --- | --- |
-| Catálogo | cadastro de recursos, estado operacional e elegibilidade por perfil |
-| Reserva | solicitação, agenda, cancelamento, sem conflito nem estouro de limite sob concorrência |
-| Notificação | aviso de reserva confirmada ou cancelada, histórico por destinatário |
 
 ## Pré-requisitos
 
@@ -90,34 +125,48 @@ docker compose up --build
 | Endereço | O quê |
 | --- | --- |
 | <http://localhost:3000> | front-end |
-| <http://localhost:8080/api/health> | API |
+| <http://localhost:8080/api/health> | API Gateway |
 | <http://localhost:15672> | painel do RabbitMQ (usuário e senha do `.env`) |
 
-Se a porta 5432 ou 5672 já estiver em uso na máquina, mude `DB_PORT` ou `RABBITMQ_PORT` no `.env`.
+Os serviços não expõem porta na máquina: a API só é acessível pelo gateway. Os bancos expõem as
+portas 5441 a 5444 e o RabbitMQ a 5672; se alguma já estiver em uso, mude-a no `.env`.
 `docker compose down -v` apaga também os dados.
+
+Com o sistema no ar, o teste de ponta a ponta exercita os fluxos entre serviços, inclusive a SAGA e a
+queda do Catálogo (precisa de `curl` e `jq`):
+
+```bash
+scripts/teste-ponta-a-ponta.sh
+```
 
 ### Back-end
 
-O back-end precisa do PostgreSQL e do RabbitMQ. Suba só os dois pelo Compose e rode a API na máquina;
-as credenciais são lidas do `.env` da raiz:
-
 ```bash
-docker compose up -d postgres rabbitmq
 cd backend
-./mvnw spring-boot:run       # sobe a API em http://localhost:8080
-./mvnw verify                # build + testes (os de integração usam Testcontainers)
+./mvnw verify                # build + testes de todos os serviços (os de integração usam Testcontainers)
 ./mvnw checkstyle:check      # lint
+./mvnw -pl reserva -am verify  # só um serviço, e os módulos de que ele depende
 ```
 
-As migrations do Flyway rodam na subida da aplicação, uma pasta por contexto em
-`backend/src/main/resources/db/migration/`.
+Para rodar um serviço fora do Docker, suba o banco dele e o RabbitMQ pelo Compose. As credenciais são
+lidas do `.env` da raiz, e o serviço atende direto na porta dele, sem passar pelo gateway:
+
+```bash
+docker compose up -d postgres-catalogo rabbitmq
+cd backend
+./mvnw install -DskipTests   # instala o chassi, de que os serviços dependem
+./mvnw -pl catalogo spring-boot:run
+```
+
+As migrations do Flyway de cada serviço ficam em `backend/<servico>/src/main/resources/db/migration/`
+e rodam na subida.
 
 ### Front-end
 
 ```bash
 cd frontend
 npm install
-npm run dev                  # servidor de desenvolvimento
+npm run dev                  # servidor de desenvolvimento; /api vai para o gateway do Compose (8080)
 npm run build                # checagem de tipos + build de produção
 npm run lint                 # lint
 ```
@@ -129,9 +178,9 @@ Request, em três jobs paralelos:
 
 | Job | Passos |
 | --- | --- |
-| **Back-end** | Checkstyle → `mvnw verify` (unitários e integração com PostgreSQL e RabbitMQ via Testcontainers) → publica o jar |
+| **Back-end** | Checkstyle → `mvnw verify` de todos os módulos (unitários e integração com PostgreSQL e RabbitMQ via Testcontainers) → publica os jars |
 | **Front-end** | `npm ci` → oxlint → `tsc` + build do Vite → publica o bundle |
-| **Docker Compose** | build das imagens → sobe o sistema esperando os *healthchecks* → teste de fumaça pela API |
+| **Docker Compose** | build das imagens → sobe o sistema esperando os *healthchecks* → teste de fumaça → [teste de ponta a ponta](scripts/teste-ponta-a-ponta.sh) |
 
 `main` só recebe código via Pull Request com a CI verde.
 

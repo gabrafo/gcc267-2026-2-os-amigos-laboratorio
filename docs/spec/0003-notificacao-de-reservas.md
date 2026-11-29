@@ -35,7 +35,7 @@ Não entra:
 - Envio real de e-mail. O canal de envio registra a mensagem no log da aplicação; um canal real
   substitui esse adaptador sem mudar o domínio.
 - Preferência de canal por usuário, lembrete de início e cobrança de devolução.
-- Aviso de cancelamento por manutenção: depende da compensação, tratada em especificação própria.
+- Aviso de cancelamento por manutenção: [SPEC 0004](0004-manutencao-cancela-reservas.md).
 - Tela no front-end.
 
 ## Comportamento
