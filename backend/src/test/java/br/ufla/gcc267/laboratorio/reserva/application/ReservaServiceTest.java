@@ -18,6 +18,9 @@ import br.ufla.gcc267.laboratorio.reserva.application.ConsultaCatalogo.Situacao;
 import br.ufla.gcc267.laboratorio.reserva.domain.DadosInvalidosException;
 import br.ufla.gcc267.laboratorio.reserva.domain.Perfil;
 import br.ufla.gcc267.laboratorio.reserva.domain.Reserva;
+import br.ufla.gcc267.laboratorio.reserva.domain.ReservaCancelada;
+import br.ufla.gcc267.laboratorio.reserva.domain.ReservaConfirmada;
+import br.ufla.gcc267.laboratorio.reserva.infrastructure.PublicadorDeEventosEmMemoria;
 import br.ufla.gcc267.laboratorio.reserva.infrastructure.ReservaRepositoryEmMemoria;
 
 class ReservaServiceTest {
@@ -27,14 +30,16 @@ class ReservaServiceTest {
 
     private final Map<UUID, Situacao> catalogo = new HashMap<>();
     private ReservaService servico;
+    private PublicadorDeEventosEmMemoria eventos;
     private UUID bancada;
 
     @BeforeEach
     void preparar() {
         catalogo.clear();
         bancada = recurso(Situacao.RESERVAVEL);
+        eventos = new PublicadorDeEventosEmMemoria();
         servico = new ReservaService(new ReservaRepositoryEmMemoria(),
-                (id, perfil) -> catalogo.getOrDefault(id, Situacao.INEXISTENTE), RELOGIO);
+                (id, perfil) -> catalogo.getOrDefault(id, Situacao.INEXISTENTE), eventos, RELOGIO);
     }
 
     private UUID recurso(Situacao situacao) {
@@ -97,5 +102,38 @@ class ReservaServiceTest {
         assertThatThrownBy(() -> solicitar(recurso(Situacao.RESERVAVEL), " JOAO@ufla.br", Perfil.DISCENTE,
                 "14:00", "15:00"))
                 .isInstanceOf(SolicitacaoRecusadaException.class);
+    }
+
+    @Test
+    void confirmacaoPublicaReservaConfirmada() {
+        Reserva reserva = solicitar(bancada, " Prof@ufla.br", Perfil.DOCENTE, "14:00", "16:00");
+
+        assertThat(eventos.publicados()).singleElement()
+                .isInstanceOfSatisfying(ReservaConfirmada.class, evento -> {
+                    assertThat(evento.reservaId()).isEqualTo(reserva.getId());
+                    assertThat(evento.recursoId()).isEqualTo(bancada);
+                    assertThat(evento.solicitante()).isEqualTo("prof@ufla.br");
+                    assertThat(evento.inicio()).isEqualTo(LocalDateTime.parse("2026-10-20T14:00"));
+                    assertThat(evento.ocorridoEm()).isEqualTo(RELOGIO.instant());
+                });
+    }
+
+    @Test
+    void solicitacaoRecusadaNaoPublicaNada() {
+        solicitar(bancada, "prof@ufla.br", Perfil.DOCENTE, "14:00", "16:00");
+
+        assertThatThrownBy(() -> solicitar(bancada, "outro@ufla.br", Perfil.DOCENTE, "15:00", "17:00"))
+                .isInstanceOf(ConflitoDeAgendaException.class);
+        assertThat(eventos.publicados()).hasSize(1);
+    }
+
+    @Test
+    void cancelamentoPublicaReservaCancelada() {
+        Reserva reserva = solicitar(bancada, "prof@ufla.br", Perfil.DOCENTE, "14:00", "16:00");
+        servico.cancelar(reserva.getId(), "prof@ufla.br");
+
+        assertThat(eventos.publicados()).last()
+                .isInstanceOfSatisfying(ReservaCancelada.class,
+                        evento -> assertThat(evento.reservaId()).isEqualTo(reserva.getId()));
     }
 }
