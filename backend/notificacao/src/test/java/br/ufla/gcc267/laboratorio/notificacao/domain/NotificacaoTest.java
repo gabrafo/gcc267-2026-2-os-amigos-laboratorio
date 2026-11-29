@@ -37,6 +37,15 @@ class NotificacaoTest {
     }
 
     @Test
+    void mensagemDeCancelamentoPorManutencaoSegueOModeloDaSpec0004() {
+        Notificacao notificacao = Notificacao.sobreReserva(TipoNotificacao.RESERVA_CANCELADA_POR_MANUTENCAO,
+                new Destinatario("joao@ufla.br"), RESERVA, INICIO, FIM, AGORA);
+
+        assertThat(notificacao.getMensagem()).isEqualTo("Sua reserva de 20/10/2026, das 14:00 às 16:00, foi cancelada"
+                + " porque o recurso entrou em manutenção. Reserva: " + RESERVA + ".");
+    }
+
+    @Test
     void destinatarioIgnoraEspacosECaixa() {
         assertThat(new Destinatario(" JOAO@ufla.br ")).isEqualTo(new Destinatario("joao@ufla.br"));
         assertThatThrownBy(() -> new Destinatario("  ")).isInstanceOf(DadosInvalidosException.class);

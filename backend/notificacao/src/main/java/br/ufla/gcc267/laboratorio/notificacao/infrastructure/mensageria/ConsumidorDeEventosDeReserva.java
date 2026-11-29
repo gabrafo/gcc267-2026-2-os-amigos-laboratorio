@@ -18,7 +18,8 @@ import br.ufla.gcc267.laboratorio.notificacao.application.NotificacaoService;
 import br.ufla.gcc267.laboratorio.notificacao.domain.TipoNotificacao;
 
 /**
- * Le os eventos da Reserva no formato da SPEC 0003, com classes proprias da Notificacao (ADR 0002).
+ * Le os eventos da Reserva no formato das SPECs 0003 e 0004, com classes proprias da Notificacao
+ * (ADR 0002).
  * Uma excecao aqui faz o Spring tentar de novo; esgotadas as tentativas, a mensagem vai para a DLQ.
  */
 @Component
@@ -36,19 +37,15 @@ public class ConsumidorDeEventosDeReserva {
 
     /** Os campos que a Notificacao usa. Os demais sao ignorados, para o contrato poder crescer. */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record EventoDeReservaRecebido(UUID reservaId, String solicitante, LocalDateTime inicio, LocalDateTime fim) {
+    record EventoDeReservaRecebido(
+            UUID reservaId, String solicitante, LocalDateTime inicio, LocalDateTime fim, String motivo) {
     }
 
     @RabbitListener(queues = MensageriaNotificacaoConfig.FILA)
     public void receber(Message mensagem) {
         String tipo = mensagem.getMessageProperties().getType();
-        TipoNotificacao tipoNotificacao = switch (tipo == null ? "" : tipo) {
-            case "ReservaConfirmada" -> TipoNotificacao.RESERVA_CONFIRMADA;
-            case "ReservaCancelada" -> TipoNotificacao.RESERVA_CANCELADA;
-            default -> null;
-        };
-        if (tipoNotificacao == null) {
-            LOG.warn("Evento de tipo desconhecido \"{}\" descartado.", tipo);
+        if (!"ReservaConfirmada".equals(tipo) && !"ReservaCancelada".equals(tipo)) {
+            LOG.info("Evento \"{}\" não gera notificação; descartado.", tipo);
             return;
         }
         String mensagemId = mensagem.getMessageProperties().getMessageId();
@@ -57,6 +54,15 @@ public class ConsumidorDeEventosDeReserva {
         }
 
         EventoDeReservaRecebido evento = json.readValue(mensagem.getBody(), EventoDeReservaRecebido.class);
+        TipoNotificacao tipoNotificacao;
+        if ("ReservaConfirmada".equals(tipo)) {
+            tipoNotificacao = TipoNotificacao.RESERVA_CONFIRMADA;
+        } else if ("MANUTENCAO".equals(evento.motivo())) {
+            tipoNotificacao = TipoNotificacao.RESERVA_CANCELADA_POR_MANUTENCAO;
+        } else {
+            // Sem motivo (eventos anteriores a SPEC 0004) ou cancelada pelo proprio solicitante.
+            tipoNotificacao = TipoNotificacao.RESERVA_CANCELADA;
+        }
         notificacoes.notificarSobreReserva(UUID.fromString(mensagemId), tipoNotificacao, evento.solicitante(),
                 evento.reservaId(), evento.inicio(), evento.fim());
     }

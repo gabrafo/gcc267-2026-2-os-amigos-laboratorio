@@ -46,11 +46,16 @@ class ConsumidorDeEventosDeReservaTest {
     }
 
     private static Message evento(UUID mensagemId, String tipo, UUID reservaId, String solicitante) {
+        return evento(mensagemId, tipo, reservaId, solicitante, null);
+    }
+
+    private static Message evento(UUID mensagemId, String tipo, UUID reservaId, String solicitante, String motivo) {
         String corpo = """
                 {"eventoId": "%s", "reservaId": "%s", "recursoId": "%s", "solicitante": "%s",
                  "perfil": "DOCENTE", "inicio": "2026-10-20T14:00:00", "fim": "2026-10-20T16:00:00",
-                 "ocorridoEm": "2026-10-19T13:00:00Z", "campoNovo": 1}
-                """.formatted(mensagemId, reservaId, UUID.randomUUID(), solicitante);
+                 "motivo": %s, "ocorridoEm": "2026-10-19T13:00:00Z", "campoNovo": 1}
+                """.formatted(mensagemId, reservaId, UUID.randomUUID(), solicitante,
+                motivo == null ? "null" : "\"" + motivo + "\"");
         return mensagem(mensagemId, tipo, corpo);
     }
 
@@ -83,6 +88,31 @@ class ConsumidorDeEventosDeReservaTest {
         assertThat(esperarHistorico(destinatario, 2))
                 .extracting(Notificacao::getTipo)
                 .containsExactly(TipoNotificacao.RESERVA_CANCELADA, TipoNotificacao.RESERVA_CONFIRMADA);
+    }
+
+    @Test
+    void cancelamentoPorManutencaoTemTipoEMensagemProprios() {
+        String destinatario = destinatarioNovo();
+
+        publicar(evento(UUID.randomUUID(), "ReservaCancelada", UUID.randomUUID(), destinatario, "SOLICITANTE"));
+        publicar(evento(UUID.randomUUID(), "ReservaCancelada", UUID.randomUUID(), destinatario, "MANUTENCAO"));
+
+        List<Notificacao> historico = esperarHistorico(destinatario, 2);
+        assertThat(historico).extracting(Notificacao::getTipo).containsExactly(
+                TipoNotificacao.RESERVA_CANCELADA_POR_MANUTENCAO, TipoNotificacao.RESERVA_CANCELADA);
+        assertThat(historico.getFirst().getMensagem()).contains("foi cancelada porque o recurso entrou em manutenção");
+    }
+
+    @Test
+    void manutencaoRecusadaNaoGeraNotificacao() {
+        String destinatario = destinatarioNovo();
+
+        publicar(evento(UUID.randomUUID(), "ManutencaoRecusada", UUID.randomUUID(), destinatario));
+        publicar(evento(UUID.randomUUID(), "ReservaConfirmada", UUID.randomUUID(), destinatario));
+
+        assertThat(esperarHistorico(destinatario, 1))
+                .extracting(Notificacao::getTipo)
+                .containsExactly(TipoNotificacao.RESERVA_CONFIRMADA);
     }
 
     @Test
