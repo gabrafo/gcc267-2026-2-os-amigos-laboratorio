@@ -43,6 +43,10 @@ public class ReservaRepositoryEmMemoria implements ReservaRepository {
     }
 
     @Override
+    public void travarRecurso(UUID recursoId) {
+    }
+
+    @Override
     public List<Reserva> listarPorRecurso(UUID recursoId) {
         return filtrar(r -> r.getRecursoId().equals(recursoId));
     }

@@ -19,6 +19,9 @@ public interface ReservaRepository {
      */
     void travarAgenda(UUID recursoId, Solicitante solicitante);
 
+    /** Como travarAgenda, so pelo recurso: usada ao cancelar as reservas dele (SPEC 0004). */
+    void travarRecurso(UUID recursoId);
+
     /** Reservas do recurso, ordenadas pelo inicio. */
     List<Reserva> listarPorRecurso(UUID recursoId);
 

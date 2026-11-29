@@ -12,9 +12,10 @@ public record ReservaCancelada(
         Perfil perfil,
         LocalDateTime inicio,
         LocalDateTime fim,
+        MotivoDoCancelamento motivo,
         Instant ocorridoEm) implements EventoDeReserva {
 
-    public static ReservaCancelada de(Reserva reserva, Instant ocorridoEm) {
+    public static ReservaCancelada de(Reserva reserva, MotivoDoCancelamento motivo, Instant ocorridoEm) {
         return new ReservaCancelada(
                 UUID.randomUUID(),
                 reserva.getId(),
@@ -23,6 +24,7 @@ public record ReservaCancelada(
                 reserva.getPerfil(),
                 reserva.getPeriodo().inicio(),
                 reserva.getPeriodo().fim(),
+                motivo,
                 ocorridoEm);
     }
 }

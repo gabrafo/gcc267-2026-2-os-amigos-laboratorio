@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import br.ufla.gcc267.laboratorio.reserva.application.ReservaService;
 import br.ufla.gcc267.laboratorio.reserva.domain.Perfil;
 import br.ufla.gcc267.laboratorio.reserva.infrastructure.ConsultaCatalogoEmMemoria;
+import br.ufla.gcc267.laboratorio.reserva.infrastructure.MensagensProcessadasEmMemoria;
 import br.ufla.gcc267.laboratorio.reserva.infrastructure.PublicadorDeEventosEmMemoria;
 import br.ufla.gcc267.laboratorio.reserva.infrastructure.ReservaRepositoryEmMemoria;
 
@@ -28,7 +29,8 @@ import br.ufla.gcc267.laboratorio.reserva.infrastructure.ReservaRepositoryEmMemo
 // O repositorio e compartilhado entre os testes, por isso cada teste cadastra o proprio recurso.
 @WebMvcTest(ReservaController.class)
 @Import({ReservaService.class, ReservaRepositoryEmMemoria.class, ConsultaCatalogoEmMemoria.class,
-        PublicadorDeEventosEmMemoria.class, ReservaControllerTest.RelogioFixo.class})
+        PublicadorDeEventosEmMemoria.class, MensagensProcessadasEmMemoria.class,
+        ReservaControllerTest.RelogioFixo.class})
 class ReservaControllerTest {
 
     private static final String URL = "/api/reservas";

@@ -4,11 +4,14 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.ufla.gcc267.laboratorio.reserva.domain.ManutencaoRecusada;
+import br.ufla.gcc267.laboratorio.reserva.domain.MotivoDoCancelamento;
 import br.ufla.gcc267.laboratorio.reserva.domain.Perfil;
 import br.ufla.gcc267.laboratorio.reserva.domain.Periodo;
 import br.ufla.gcc267.laboratorio.reserva.domain.Reserva;
@@ -28,13 +31,15 @@ public class ReservaService {
     private final ReservaRepository repositorio;
     private final ConsultaCatalogo catalogo;
     private final PublicadorDeEventos eventos;
+    private final MensagensProcessadas processadas;
     private final Clock relogio;
 
     public ReservaService(ReservaRepository repositorio, ConsultaCatalogo catalogo, PublicadorDeEventos eventos,
-            Clock relogio) {
+            MensagensProcessadas processadas, Clock relogio) {
         this.repositorio = repositorio;
         this.catalogo = catalogo;
         this.eventos = eventos;
+        this.processadas = processadas;
         this.relogio = relogio.withZone(FUSO);
     }
 
@@ -85,8 +90,36 @@ public class ReservaService {
                 .orElseThrow(() -> new ReservaNaoEncontradaException(id));
         reserva.cancelar(new Solicitante(solicitante), agora());
         repositorio.salvar(reserva);
-        eventos.publicar(ReservaCancelada.de(reserva, relogio.instant()));
+        eventos.publicar(ReservaCancelada.de(reserva, MotivoDoCancelamento.SOLICITANTE, relogio.instant()));
         return reserva;
+    }
+
+    /**
+     * Passo 2 da SAGA de manutencao (SPEC 0004, ADR 0008), ao receber RecursoEnviadoParaManutencao.
+     * Com uma reserva em uso, nada e cancelado e o Catalogo e avisado para desfazer a manutencao; sem
+     * ela, as reservas que ainda nao comecaram sao canceladas. Tudo em uma transacao, junto com o
+     * registro da mensagem: uma segunda entrega da mesma mensagem nao tem efeito.
+     */
+    public void tratarEnvioParaManutencao(UUID mensagemId, UUID recursoId) {
+        if (!processadas.registrarSeNova(mensagemId)) {
+            return;
+        }
+        repositorio.travarRecurso(recursoId);
+        LocalDateTime agora = agora();
+        List<Reserva> doRecurso = repositorio.listarPorRecurso(recursoId);
+
+        Optional<Reserva> emUso = doRecurso.stream().filter(r -> r.estaEmUso(agora)).findFirst();
+        if (emUso.isPresent()) {
+            eventos.publicar(ManutencaoRecusada.de(recursoId, emUso.get(), relogio.instant()));
+            return;
+        }
+        for (Reserva reserva : doRecurso) {
+            if (reserva.aindaNaoComecou(agora)) {
+                reserva.cancelarPorManutencao(agora);
+                repositorio.salvar(reserva);
+                eventos.publicar(ReservaCancelada.de(reserva, MotivoDoCancelamento.MANUTENCAO, relogio.instant()));
+            }
+        }
     }
 
     public List<Reserva> agendaDoRecurso(UUID recursoId) {

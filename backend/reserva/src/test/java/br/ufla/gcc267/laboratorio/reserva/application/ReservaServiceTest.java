@@ -16,10 +16,16 @@ import org.junit.jupiter.api.Test;
 
 import br.ufla.gcc267.laboratorio.reserva.application.ConsultaCatalogo.Situacao;
 import br.ufla.gcc267.laboratorio.reserva.domain.DadosInvalidosException;
+import br.ufla.gcc267.laboratorio.reserva.domain.EstadoReserva;
+import br.ufla.gcc267.laboratorio.reserva.domain.ManutencaoRecusada;
+import br.ufla.gcc267.laboratorio.reserva.domain.MotivoDoCancelamento;
 import br.ufla.gcc267.laboratorio.reserva.domain.Perfil;
+import br.ufla.gcc267.laboratorio.reserva.domain.Periodo;
 import br.ufla.gcc267.laboratorio.reserva.domain.Reserva;
 import br.ufla.gcc267.laboratorio.reserva.domain.ReservaCancelada;
 import br.ufla.gcc267.laboratorio.reserva.domain.ReservaConfirmada;
+import br.ufla.gcc267.laboratorio.reserva.domain.Solicitante;
+import br.ufla.gcc267.laboratorio.reserva.infrastructure.MensagensProcessadasEmMemoria;
 import br.ufla.gcc267.laboratorio.reserva.infrastructure.PublicadorDeEventosEmMemoria;
 import br.ufla.gcc267.laboratorio.reserva.infrastructure.ReservaRepositoryEmMemoria;
 
@@ -30,6 +36,7 @@ class ReservaServiceTest {
 
     private final Map<UUID, Situacao> catalogo = new HashMap<>();
     private ReservaService servico;
+    private ReservaRepositoryEmMemoria repositorio;
     private PublicadorDeEventosEmMemoria eventos;
     private UUID bancada;
 
@@ -37,9 +44,10 @@ class ReservaServiceTest {
     void preparar() {
         catalogo.clear();
         bancada = recurso(Situacao.RESERVAVEL);
+        repositorio = new ReservaRepositoryEmMemoria();
         eventos = new PublicadorDeEventosEmMemoria();
-        servico = new ReservaService(new ReservaRepositoryEmMemoria(),
-                (id, perfil) -> catalogo.getOrDefault(id, Situacao.INEXISTENTE), eventos, RELOGIO);
+        servico = new ReservaService(repositorio, (id, perfil) -> catalogo.getOrDefault(id, Situacao.INEXISTENTE),
+                eventos, new MensagensProcessadasEmMemoria(), RELOGIO);
     }
 
     private UUID recurso(Situacao situacao) {
@@ -135,5 +143,70 @@ class ReservaServiceTest {
         assertThat(eventos.publicados()).last()
                 .isInstanceOfSatisfying(ReservaCancelada.class,
                         evento -> assertThat(evento.reservaId()).isEqualTo(reserva.getId()));
+    }
+
+    /** Grava direto no repositorio uma reserva de 19/10 (hoje, no relogio do teste) ou 20/10. */
+    private Reserva jaGravada(UUID recurso, String inicio, String fim) {
+        Reserva reserva = Reserva.reconstituir(UUID.randomUUID(), recurso, new Solicitante("prof@ufla.br"),
+                Perfil.DOCENTE, new Periodo(LocalDateTime.parse(inicio), LocalDateTime.parse(fim)),
+                EstadoReserva.CONFIRMADA);
+        repositorio.salvar(reserva);
+        return reserva;
+    }
+
+    private EstadoReserva estadoDe(Reserva reserva) {
+        return repositorio.buscarPorId(reserva.getId()).orElseThrow().getEstado();
+    }
+
+    @Test
+    void manutencaoCancelaSoAsReservasQueAindaNaoComecaram() {
+        Reserva encerrada = jaGravada(bancada, "2026-10-19T07:00", "2026-10-19T08:00");
+        Reserva amanha = jaGravada(bancada, "2026-10-20T14:00", "2026-10-20T16:00");
+        Reserva depois = jaGravada(bancada, "2026-10-21T08:00", "2026-10-21T09:00");
+
+        servico.tratarEnvioParaManutencao(UUID.randomUUID(), bancada);
+
+        assertThat(estadoDe(amanha)).isEqualTo(EstadoReserva.CANCELADA);
+        assertThat(estadoDe(depois)).isEqualTo(EstadoReserva.CANCELADA);
+        assertThat(estadoDe(encerrada)).isEqualTo(EstadoReserva.CONFIRMADA);
+        assertThat(eventos.publicados())
+                .hasSize(2)
+                .allSatisfy(evento -> assertThat(evento).isInstanceOfSatisfying(ReservaCancelada.class,
+                        cancelada -> assertThat(cancelada.motivo()).isEqualTo(MotivoDoCancelamento.MANUTENCAO)));
+    }
+
+    @Test
+    void recursoEmUsoRecusaAManutencaoSemCancelarNada() {
+        Reserva emUso = jaGravada(bancada, "2026-10-19T09:00", "2026-10-19T11:00");
+        Reserva amanha = jaGravada(bancada, "2026-10-20T14:00", "2026-10-20T16:00");
+
+        servico.tratarEnvioParaManutencao(UUID.randomUUID(), bancada);
+
+        assertThat(estadoDe(amanha)).isEqualTo(EstadoReserva.CONFIRMADA);
+        assertThat(eventos.publicados()).singleElement()
+                .isInstanceOfSatisfying(ManutencaoRecusada.class, recusada -> {
+                    assertThat(recusada.recursoId()).isEqualTo(bancada);
+                    assertThat(recusada.reservaEmUsoId()).isEqualTo(emUso.getId());
+                });
+    }
+
+    @Test
+    void mesmaMensagemDeManutencaoDuasVezesCancelaUmaVezSo() {
+        jaGravada(bancada, "2026-10-20T14:00", "2026-10-20T16:00");
+        UUID mensagem = UUID.randomUUID();
+
+        servico.tratarEnvioParaManutencao(mensagem, bancada);
+        servico.tratarEnvioParaManutencao(mensagem, bancada);
+
+        assertThat(eventos.publicados()).hasSize(1);
+    }
+
+    @Test
+    void cancelamentoPeloSolicitanteTemMotivoSolicitante() {
+        Reserva reserva = solicitar(bancada, "prof@ufla.br", Perfil.DOCENTE, "14:00", "16:00");
+        servico.cancelar(reserva.getId(), "prof@ufla.br");
+
+        assertThat(eventos.publicados()).last().isInstanceOfSatisfying(ReservaCancelada.class,
+                cancelada -> assertThat(cancelada.motivo()).isEqualTo(MotivoDoCancelamento.SOLICITANTE));
     }
 }

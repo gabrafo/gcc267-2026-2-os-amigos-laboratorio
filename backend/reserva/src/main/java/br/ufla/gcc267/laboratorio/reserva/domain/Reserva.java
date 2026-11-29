@@ -72,6 +72,27 @@ public class Reserva {
         estado = EstadoReserva.CANCELADA;
     }
 
+    /**
+     * Cancela a reserva porque o recurso foi enviado para manutencao (SPEC 0004). Nao exige que seja
+     * o solicitante, mas so vale para reserva Confirmada que ainda nao comecou.
+     */
+    public void cancelarPorManutencao(LocalDateTime agora) {
+        if (!aindaNaoComecou(agora)) {
+            throw new TransicaoInvalidaException("Só uma reserva confirmada que ainda não começou é cancelada.");
+        }
+        estado = EstadoReserva.CANCELADA;
+    }
+
+    /** Confirmada e ja iniciada, mas ainda nao encerrada (SPEC 0004). */
+    public boolean estaEmUso(LocalDateTime agora) {
+        return estado == EstadoReserva.CONFIRMADA && !agora.isBefore(periodo.inicio()) && agora.isBefore(periodo.fim());
+    }
+
+    /** Confirmada e com inicio ainda no futuro. */
+    public boolean aindaNaoComecou(LocalDateTime agora) {
+        return estado == EstadoReserva.CONFIRMADA && agora.isBefore(periodo.inicio());
+    }
+
     /** Reserva ativa: Confirmada e com fim ainda nao passado. */
     public boolean estaAtiva(LocalDateTime agora) {
         return estado == EstadoReserva.CONFIRMADA && periodo.fim().isAfter(agora);

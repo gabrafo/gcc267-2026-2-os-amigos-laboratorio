@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import br.ufla.gcc267.laboratorio.chassi.outbox.Outbox;
 import br.ufla.gcc267.laboratorio.reserva.application.PublicadorDeEventos;
 import br.ufla.gcc267.laboratorio.reserva.domain.EventoDeReserva;
+import br.ufla.gcc267.laboratorio.reserva.domain.ManutencaoRecusada;
 import br.ufla.gcc267.laboratorio.reserva.domain.ReservaCancelada;
 import br.ufla.gcc267.laboratorio.reserva.domain.ReservaConfirmada;
 
@@ -30,6 +31,7 @@ public class OutboxDaReserva implements PublicadorDeEventos {
         return switch (evento) {
             case ReservaConfirmada confirmada -> "reserva.confirmada";
             case ReservaCancelada cancelada -> "reserva.cancelada";
+            case ManutencaoRecusada recusada -> "reserva.manutencao-recusada";
         };
     }
 }

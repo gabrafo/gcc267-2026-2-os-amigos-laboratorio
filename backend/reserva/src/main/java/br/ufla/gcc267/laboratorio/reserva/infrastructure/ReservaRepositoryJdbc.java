@@ -82,8 +82,13 @@ public class ReservaRepositoryJdbc implements ReservaRepository {
      */
     @Override
     public void travarAgenda(UUID recursoId, Solicitante solicitante) {
-        travar("reserva.recurso:" + recursoId);
+        travarRecurso(recursoId);
         travar("reserva.solicitante:" + solicitante.identificacao());
+    }
+
+    @Override
+    public void travarRecurso(UUID recursoId) {
+        travar("reserva.recurso:" + recursoId);
     }
 
     private void travar(String chave) {

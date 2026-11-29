@@ -75,4 +75,26 @@ class ReservaTest {
         assertThat(reserva.ocupa(mesmoHorario)).isFalse();
         assertThat(reserva.estaAtiva(AGORA)).isFalse();
     }
+
+    @Test
+    void emUsoEntreOInicioEOFim() {
+        Reserva reserva = reservaDas("2026-10-20T14:00", "2026-10-20T16:00");
+
+        assertThat(reserva.estaEmUso(LocalDateTime.parse("2026-10-20T13:59"))).isFalse();
+        assertThat(reserva.estaEmUso(LocalDateTime.parse("2026-10-20T14:00"))).isTrue();
+        assertThat(reserva.estaEmUso(LocalDateTime.parse("2026-10-20T15:59"))).isTrue();
+        assertThat(reserva.estaEmUso(LocalDateTime.parse("2026-10-20T16:00"))).isFalse();
+    }
+
+    @Test
+    void manutencaoSoCancelaReservaConfirmadaQueAindaNaoComecou() {
+        Reserva reserva = reservaDas("2026-10-20T14:00", "2026-10-20T16:00");
+
+        assertThatThrownBy(() -> reserva.cancelarPorManutencao(LocalDateTime.parse("2026-10-20T14:00")))
+                .isInstanceOf(TransicaoInvalidaException.class);
+
+        reserva.cancelarPorManutencao(AGORA);
+        assertThat(reserva.getEstado()).isEqualTo(EstadoReserva.CANCELADA);
+        assertThatThrownBy(() -> reserva.cancelarPorManutencao(AGORA)).isInstanceOf(TransicaoInvalidaException.class);
+    }
 }
