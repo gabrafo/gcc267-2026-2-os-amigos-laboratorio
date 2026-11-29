@@ -1,0 +1,93 @@
+# Servico painel (ADR 0006). Sem porta na maquina: a API so e acessivel pelo gateway.
+apiVersion: v1
+kind: Service
+metadata:
+  name: painel
+spec:
+  selector:
+    app: painel
+  ports:
+    - name: http
+      port: 8084
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: painel
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: painel
+  template:
+    metadata:
+      labels:
+        app: painel
+    spec:
+      # Papel do depends_on do Compose: so sobe depois que o banco e o RabbitMQ aceitam conexao.
+      initContainers:
+        - name: espera-dependencias
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - >-
+              until nc -z -w 2 postgres-painel 5432 && nc -z -w 2 rabbitmq 5672;
+              do echo "esperando postgres-painel e rabbitmq"; sleep 2; done
+      containers:
+        - name: painel
+          # Imagem construida localmente e carregada no no pelo scripts/cluster-subir.sh.
+          image: laboratorio/painel:local
+          imagePullPolicy: Never
+          env:
+            - name: PAINEL_DB_HOST
+              value: postgres-painel
+            - name: PAINEL_DB_PORT
+              value: "5432"
+            - name: PAINEL_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: credenciais
+                  key: PAINEL_DB_USER
+            - name: PAINEL_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: credenciais
+                  key: PAINEL_DB_PASSWORD
+            - name: RABBITMQ_HOST
+              value: rabbitmq
+            - name: RABBITMQ_PORT
+              value: "5672"
+            - name: RABBITMQ_DEFAULT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: credenciais
+                  key: RABBITMQ_DEFAULT_USER
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: credenciais
+                  key: RABBITMQ_DEFAULT_PASS
+            # Expoe /actuator/health/liveness e /actuator/health/readiness, usados pelas probes.
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
+          ports:
+            - name: http
+              containerPort: 8084
+          # A JVM demora a subir: ate 3 minutos antes de as outras probes comecarem.
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10

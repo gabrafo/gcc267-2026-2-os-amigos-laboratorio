@@ -118,3 +118,55 @@ jobs:
       - name: Derrubar
         if: always()
         run: docker compose down -v
+
+  # O mesmo sistema e o mesmo teste de ponta a ponta, no cluster kind (ADR 0010). O runner do GitHub
+  # ja traz kind e kubectl.
+  kubernetes:
+    name: Kubernetes (kind)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Criar o .env
+        run: cp .env.example .env
+
+      - name: Versoes do kind e do kubectl
+        run: |
+          kind version
+          kubectl version --client
+
+      - name: Subir o cluster
+        run: scripts/cluster-subir.sh
+
+      - name: Teste de fumaca pelo front-end
+        run: curl -fsS http://localhost:3000/api/health
+
+      - name: Teste de ponta a ponta
+        run: AMBIENTE=k8s scripts/teste-ponta-a-ponta.sh
+
+      - name: Estado e logs em caso de falha
+        if: failure()
+        run: |
+          kubectl --context kind-laboratorio -n laboratorio get pods,services,pvc -o wide
+          kubectl --context kind-laboratorio -n laboratorio get events --sort-by=.lastTimestamp
+          for d in $(kubectl --context kind-laboratorio -n laboratorio get deployments -o name); do
+            echo "== $d"
+            kubectl --context kind-laboratorio -n laboratorio logs "$d" --all-containers --tail=200
+          done
+
+      # Container reiniciado nao derruba o teste, mas o motivo fica no log da execucao anterior.
+      - name: Log dos containers reiniciados
+        if: always()
+        run: |
+          K="kubectl --context kind-laboratorio -n laboratorio"
+          reiniciados=$($K get pods -o json \
+            | jq -r '.items[] | select(any(.status.containerStatuses[]?; .restartCount > 0)) | .metadata.name')
+          for pod in $reiniciados; do
+            echo "== $pod (execucao anterior)"
+            $K logs "$pod" --previous --tail=100 || true
+          done
+
+      - name: Derrubar
+        if: always()
+        run: scripts/cluster-derrubar.sh

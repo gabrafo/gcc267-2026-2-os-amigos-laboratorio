@@ -1,0 +1,18 @@
+# Cluster local de um no (ADR 0010): kind create cluster --config k8s/kind.yaml
+# O kind repassa as portas da maquina para os NodePort do cluster. As portas da maquina sao as mesmas
+# do Compose, entao os dois nao sobem ao mesmo tempo.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: laboratorio
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30000 # front-end
+        hostPort: 3000
+        listenAddress: 127.0.0.1
+      - containerPort: 30080 # API Gateway
+        hostPort: 8080
+        listenAddress: 127.0.0.1
+      - containerPort: 31567 # painel de gerenciamento do RabbitMQ
+        hostPort: 15672
+        listenAddress: 127.0.0.1

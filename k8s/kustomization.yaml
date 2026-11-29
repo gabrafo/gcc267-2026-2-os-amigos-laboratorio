@@ -1,0 +1,21 @@
+# O sistema inteiro no cluster (ADR 0010): kubectl apply -k k8s
+# O Secret "credenciais" nao esta aqui: o scripts/cluster-subir.sh o gera a partir do .env.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: laboratorio
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: laboratorio
+resources:
+  - namespace.yaml
+  - dados/postgres-catalogo.yaml
+  - dados/postgres-reserva.yaml
+  - dados/postgres-notificacao.yaml
+  - dados/postgres-painel.yaml
+  - dados/rabbitmq.yaml
+  - servicos/catalogo.yaml
+  - servicos/reserva.yaml
+  - servicos/notificacao.yaml
+  - servicos/painel.yaml
+  - borda/gateway.yaml
+  - borda/frontend.yaml

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Teste de ponta a ponta contra o sistema no ar (docker compose up), sempre pelo API Gateway.
+# Teste de ponta a ponta contra o sistema no ar, sempre pelo API Gateway: no Docker Compose
+# (docker compose up) ou no cluster kind (scripts/cluster-subir.sh, ADR 0010).
 # Exercita o que os testes de cada servico nao alcancam sozinhos, porque atravessa servicos:
 #
 #   1. reserva confirmada vira notificacao (SPEC 0003)
@@ -10,9 +11,11 @@
 #   6. queda do Catalogo: 503 na solicitacao, o resto continua respondendo (ADR 0007)
 #
 # Uso: scripts/teste-ponta-a-ponta.sh   (precisa de curl e jq; API=... muda o endereco do gateway)
+#      AMBIENTE=k8s scripts/teste-ponta-a-ponta.sh   (contra o cluster; precisa tambem de kubectl)
 set -euo pipefail
 
 API="${API:-http://localhost:8080/api}"
+AMBIENTE="${AMBIENTE:-compose}"
 SUFIXO="$(date +%s)-$RANDOM"
 ESPERA_MAX=40
 RESPOSTA="$(mktemp)"
@@ -71,7 +74,36 @@ painel_mostra() { ocupacao_de "$1" | jq -e "$2"; }
 reservas_canceladas() { get "/reservas?recursoId=$1" | jq -e 'length > 0 and all(.[]; .estado == "CANCELADA")'; }
 recurso_esta() { [ "$(estado_do_recurso "$1")" = "$2" ]; }
 
-passo "Sistema no ar"
+# O que o teste faz fora da API: ler o log de um servico, gravar direto no banco da Reserva e
+# derrubar e religar o Catalogo. Cada ambiente faz isso com a propria ferramenta.
+case "$AMBIENTE" in
+    compose)
+        log_do_servico() { docker compose logs --no-color "$1"; }
+        sql_na_reserva() {
+            docker compose exec -T postgres-reserva \
+                sh -c 'psql -q -U "$POSTGRES_USER" -d reserva -c "$1"' sh "$1"
+        }
+        parar_catalogo() { docker compose stop catalogo; }
+        iniciar_catalogo() { docker compose start catalogo; }
+        ;;
+    k8s)
+        KUBECTL=(kubectl --context kind-laboratorio -n laboratorio)
+        log_do_servico() { "${KUBECTL[@]}" logs "deployment/$1"; }
+        sql_na_reserva() {
+            "${KUBECTL[@]}" exec -i postgres-reserva-0 -- \
+                sh -c 'psql -q -U "$POSTGRES_USER" -d reserva -c "$1"' sh "$1"
+        }
+        # Sem pod, o Service do Catalogo fica sem endpoint: o efeito do docker compose stop.
+        parar_catalogo() {
+            "${KUBECTL[@]}" scale deployment/catalogo --replicas=0
+            "${KUBECTL[@]}" wait --for=delete pod -l app=catalogo --timeout=90s || true
+        }
+        iniciar_catalogo() { "${KUBECTL[@]}" scale deployment/catalogo --replicas=1; }
+        ;;
+    *) falha "AMBIENTE deve ser compose ou k8s, nao $AMBIENTE" ;;
+esac
+
+passo "Sistema no ar ($AMBIENTE)"
 gateway_no_ar() { get /health | jq -e '.status == "UP"'; }
 verificar "gateway responde" gateway_no_ar
 
@@ -100,7 +132,7 @@ esperar "painel mostra o laboratorio em manutencao e sem reservas" \
 verificar "sem reserva em uso, o recurso continua em manutencao" recurso_esta "$lab" EM_MANUTENCAO
 
 passo "4. O correlation-id da requisicao segue pela SAGA inteira"
-log_tem_correlacao() { docker compose logs --no-color "$1" 2>/dev/null | grep -q "\[$correlacao\]"; }
+log_tem_correlacao() { log_do_servico "$1" 2>/dev/null | grep -q "\[$correlacao\]"; }
 for servico in catalogo reserva notificacao; do
     esperar "log do servico $servico tem [$correlacao]" log_tem_correlacao "$servico"
 done
@@ -115,9 +147,9 @@ else
     bancada=$(cadastrar "Bancada E2E" BANCADA 2)
     inicio="$(TZ=America/Sao_Paulo date -d '-10 minutes' '+%F %H:%M')"
     fim="$(TZ=America/Sao_Paulo date -d '+20 minutes' '+%F %H:%M')"
-    docker compose exec -T postgres-reserva sh -c "psql -q -U \"\$POSTGRES_USER\" -d reserva -c \"
+    sql_na_reserva "
         INSERT INTO reserva.reserva (id, recurso_id, solicitante, perfil, inicio, fim, estado)
-        VALUES (gen_random_uuid(), '$bancada', 'em-uso-$SUFIXO@ufla.br', 'DOCENTE', '$inicio', '$fim', 'CONFIRMADA')\"" \
+        VALUES (gen_random_uuid(), '$bancada', 'em-uso-$SUFIXO@ufla.br', 'DOCENTE', '$inicio', '$fim', 'CONFIRMADA')" \
         > /dev/null
     [ "$(post "/catalogo/recursos/$bancada/manutencao" '{}')" = 200 ] || falha "envio da bancada para manutencao"
     ok "bancada enviada para manutencao com uma reserva em uso"
@@ -126,7 +158,7 @@ fi
 
 passo "6. Queda do Catalogo: o sistema degrada, nao morre"
 equipamento=$(cadastrar "Osciloscopio E2E" EQUIPAMENTO 1)
-docker compose stop catalogo > /dev/null 2>&1
+parar_catalogo > /dev/null 2>&1
 status=$(reservar "$equipamento" "$joao" DOCENTE 18:00 19:00)
 [ "$status" = 503 ] || falha "com o Catalogo fora, a solicitacao deveria dar 503, deu $status"
 jq -e '.mensagem | test("indispon")' "$RESPOSTA" > /dev/null || falha "503 sem mensagem"
@@ -135,7 +167,7 @@ reservas_do_joao() { get "/reservas?solicitante=$joao" | jq -e 'length == 1 and 
 verificar "consulta de reservas continua respondendo" reservas_do_joao
 verificar "notificacoes continuam respondendo" tem_notificacao "$joao" RESERVA_CONFIRMADA
 verificar "painel continua respondendo, com os ultimos dados" painel_mostra "$lab" '.estado == "EM_MANUTENCAO"'
-docker compose start catalogo > /dev/null 2>&1
+iniciar_catalogo > /dev/null 2>&1
 reserva_volta() { [ "$(reservar "$equipamento" "$joao" DOCENTE 18:00 19:00)" = 201 ]; }
 ESPERA_MAX=90 esperar "Catalogo de volta: a solicitacao e aceita de novo" reserva_volta
 

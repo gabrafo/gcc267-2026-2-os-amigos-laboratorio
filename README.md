@@ -93,6 +93,7 @@ quem pede menos movimento nas configurações de acessibilidade.
 - [ADR 0007](docs/adr/0007-resiliencia-na-consulta-ao-catalogo.md) — *Timeout*, *retry* e *circuit breaker* na consulta ao Catálogo; `503` quando ele está fora
 - [ADR 0008](docs/adr/0008-saga-coreografada-de-manutencao.md) — SAGA coreografada para enviar um recurso para manutenção
 - [ADR 0009](docs/adr/0009-read-model-de-ocupacao.md) — *Read model* de ocupação (CQRS) alimentado por eventos
+- [ADR 0010](docs/adr/0010-kubernetes-local-com-kind.md) — Rodar o sistema também em um cluster Kubernetes local, com kind
 
 ### Especificações
 
@@ -113,9 +114,10 @@ quem pede menos movimento nas configurações de acessibilidade.
 │   ├── notificacao/      serviço de Notificação (porta 8083)
 │   ├── painel/           serviço do Painel de ocupação (porta 8084)
 │   └── Dockerfile        uma imagem por serviço: --build-arg SERVICO=<modulo>
-├── gateway/              configuração do API Gateway (nginx)
+├── gateway/              API Gateway (nginx): configuração e Dockerfile
 ├── frontend/             Aplicação web em TypeScript + React (Vite), servida por nginx no Docker
-├── scripts/              teste de ponta a ponta contra o sistema no ar
+├── k8s/                  manifestos do cluster Kubernetes local (kind + Kustomize)
+├── scripts/              subida e remoção do cluster e teste de ponta a ponta
 ├── docs/                 Documentação do projeto, ADRs e especificações
 ├── docker-compose.yml    os quatro serviços, um PostgreSQL para cada, RabbitMQ, gateway e front-end
 └── .env.example          Modelo das variáveis de ambiente (o .env não é versionado)
@@ -124,6 +126,7 @@ quem pede menos movimento nas configurações de acessibilidade.
 ## Pré-requisitos
 
 - **Docker** com **Docker Compose** — o suficiente para subir o sistema inteiro.
+- Para subir no Kubernetes: **kind** e **kubectl**, além do Docker.
 - Para desenvolver fora do Docker: **JDK 21** (o Maven vem junto, via *wrapper* `./mvnw`) e
   **Node.js 22** ou superior. Os testes do back-end também precisam do Docker.
 
@@ -151,6 +154,58 @@ queda do Catálogo (precisa de `curl` e `jq`):
 
 ```bash
 scripts/teste-ponta-a-ponta.sh
+```
+
+### No Kubernetes (kind)
+
+O mesmo sistema, com as mesmas imagens, em um cluster local de um nó
+([ADR 0010](docs/adr/0010-kubernetes-local-com-kind.md)). O Compose usa as mesmas portas na máquina:
+derrube-o antes (`docker compose down`).
+
+```bash
+cp .env.example .env                      # se ainda não existir; o cluster usa as mesmas credenciais
+scripts/cluster-subir.sh                  # cria o cluster, constrói e carrega as imagens, aplica k8s/
+AMBIENTE=k8s scripts/teste-ponta-a-ponta.sh
+scripts/cluster-derrubar.sh               # apaga o cluster e os dados
+```
+
+Os endereços são os mesmos do Compose (3000, 8080 e 15672). O script pode ser rodado de novo depois
+de uma mudança no código: ele reconstrói as imagens e reinicia os serviços.
+
+```mermaid
+flowchart TB
+    M[Máquina<br/>localhost:3000, :8080, :15672] -->|extraPortMappings do kind| NP
+
+    subgraph NO[Nó do kind]
+        subgraph NS[namespace laboratorio]
+            NP[Services NodePort<br/>frontend, gateway, rabbitmq-gerenciamento]
+            NP --> FD[Deployment frontend]
+            NP --> GD[Deployment gateway]
+            FD -->|gateway.laboratorio.svc.cluster.local| GD
+            GD -->|Service ClusterIP| SV[Deployments<br/>catalogo, reserva, notificacao, painel]
+            SV -->|Service headless| PG[StatefulSets<br/>postgres-catalogo, -reserva, -notificacao, -painel]
+            SV -->|Service headless| RB[StatefulSet rabbitmq]
+            PG --- PVC[(PersistentVolumeClaim<br/>um por StatefulSet)]
+            RB --- PVC
+            SE["Secret credenciais<br/>gerado do .env"] -.->|secretKeyRef| SV
+            SE -.-> PG
+            SE -.-> RB
+        end
+    end
+```
+
+| Recurso do Kubernetes | Uso |
+| --- | --- |
+| `Deployment` | serviços, gateway e front-end, que não guardam estado |
+| `StatefulSet` + `PersistentVolumeClaim` | PostgreSQL e RabbitMQ: nome de pod estável e volume que sobrevive ao pod |
+| `Service` | nome estável para cada componente; `NodePort` nos três expostos na máquina |
+| `Secret` | credenciais, geradas do `.env` pelo script de subida |
+| *probes* | `startupProbe`, `readinessProbe` e `livenessProbe` nos serviços, a partir do Actuator |
+| `initContainer` | espera o banco e o RabbitMQ antes de subir cada serviço, no lugar do `depends_on` |
+
+```bash
+kubectl --context kind-laboratorio -n laboratorio get pods     # estado dos pods
+kubectl --context kind-laboratorio -n laboratorio logs deployment/reserva
 ```
 
 ### Back-end
@@ -188,13 +243,14 @@ npm run lint                 # lint
 ## Integração contínua
 
 O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda a cada push e a cada Pull
-Request, em três jobs paralelos:
+Request, em quatro jobs paralelos:
 
 | Job | Passos |
 | --- | --- |
 | **Back-end** | Checkstyle → `mvnw verify` de todos os módulos (unitários e integração com PostgreSQL e RabbitMQ via Testcontainers) → publica os jars |
 | **Front-end** | `npm ci` → oxlint → `tsc` + build do Vite → publica o bundle |
 | **Docker Compose** | build das imagens → sobe o sistema esperando os *healthchecks* → teste de fumaça → [teste de ponta a ponta](scripts/teste-ponta-a-ponta.sh) |
+| **Kubernetes (kind)** | [`cluster-subir.sh`](scripts/cluster-subir.sh) → teste de fumaça → teste de ponta a ponta com `AMBIENTE=k8s` |
 
 `main` só recebe código via Pull Request com a CI verde.
 
