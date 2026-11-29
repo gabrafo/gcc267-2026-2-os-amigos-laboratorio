@@ -3,6 +3,7 @@ package br.ufla.gcc267.laboratorio.reserva.domain;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 
 /**
  * Intervalo de uso de um recurso, no fuso do campus. A construcao valida as regras que dependem so
@@ -10,6 +11,7 @@ import java.time.LocalTime;
  */
 public record Periodo(LocalDateTime inicio, LocalDateTime fim) {
 
+    private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
     private static final LocalTime ABERTURA = LocalTime.of(7, 0);
     private static final LocalTime FECHAMENTO = LocalTime.of(22, 0);
     private static final Duration DURACAO_MIN = Duration.ofMinutes(30);
@@ -28,7 +30,7 @@ public record Periodo(LocalDateTime inicio, LocalDateTime fim) {
         if (inicio.toLocalTime().isBefore(ABERTURA) || fim.toLocalTime().isAfter(FECHAMENTO)) {
             throw new DadosInvalidosException("A reserva deve ficar entre 07:00 e 22:00.");
         }
-        Duration duracao = Duration.between(inicio, fim);
+        Duration duracao = Duration.between(inicio.atZone(FUSO), fim.atZone(FUSO));
         if (duracao.compareTo(DURACAO_MIN) < 0 || duracao.compareTo(DURACAO_MAX) > 0) {
             throw new DadosInvalidosException("A duração deve ser de 30 minutos a 4 horas.");
         }
