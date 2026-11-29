@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +26,8 @@ import br.ufla.gcc267.laboratorio.reserva.domain.Solicitante;
 @Service
 @Transactional
 public class ReservaService {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ReservaService.class);
 
     /** Fuso do campus. O "agora" e calculado nele, qualquer que seja o fuso do servidor. */
     public static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
@@ -83,6 +87,7 @@ public class ReservaService {
         }
         repositorio.salvar(reserva);
         eventos.publicar(ReservaConfirmada.de(reserva, relogio.instant()));
+        LOG.info("Reserva {} confirmada para o recurso {}.", reserva.getId(), reserva.getRecursoId());
     }
 
     public Reserva cancelar(UUID id, String solicitante) {
@@ -91,6 +96,7 @@ public class ReservaService {
         reserva.cancelar(new Solicitante(solicitante), agora());
         repositorio.salvar(reserva);
         eventos.publicar(ReservaCancelada.de(reserva, MotivoDoCancelamento.SOLICITANTE, relogio.instant()));
+        LOG.info("Reserva {} cancelada pelo solicitante.", id);
         return reserva;
     }
 
@@ -111,15 +117,19 @@ public class ReservaService {
         Optional<Reserva> emUso = doRecurso.stream().filter(r -> r.estaEmUso(agora)).findFirst();
         if (emUso.isPresent()) {
             eventos.publicar(ManutencaoRecusada.de(recursoId, emUso.get(), relogio.instant()));
+            LOG.info("Manutenção do recurso {} recusada: a reserva {} está em uso.", recursoId, emUso.get().getId());
             return;
         }
+        int canceladas = 0;
         for (Reserva reserva : doRecurso) {
             if (reserva.aindaNaoComecou(agora)) {
                 reserva.cancelarPorManutencao(agora);
                 repositorio.salvar(reserva);
                 eventos.publicar(ReservaCancelada.de(reserva, MotivoDoCancelamento.MANUTENCAO, relogio.instant()));
+                canceladas++;
             }
         }
+        LOG.info("Manutenção do recurso {}: {} reserva(s) cancelada(s).", recursoId, canceladas);
     }
 
     public List<Reserva> agendaDoRecurso(UUID recursoId) {

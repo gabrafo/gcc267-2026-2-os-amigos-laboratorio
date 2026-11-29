@@ -50,6 +50,7 @@ public class CatalogoService {
         }
         repositorio.salvar(recurso);
         publicar(TipoDeEventoDeRecurso.RECURSO_CADASTRADO, recurso);
+        LOG.info("Recurso {} cadastrado: \"{}\".", recurso.getId(), recurso.getNome());
         return recurso;
     }
 
@@ -80,6 +81,7 @@ public class CatalogoService {
         transicao.accept(recurso);
         repositorio.salvar(recurso);
         publicar(evento, recurso);
+        LOG.info("Recurso {} passou para {}.", id, recurso.getEstado());
         return recurso;
     }
 
