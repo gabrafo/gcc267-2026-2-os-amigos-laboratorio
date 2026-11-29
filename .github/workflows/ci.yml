@@ -38,16 +38,16 @@ jobs:
       - name: Lint (Checkstyle)
         run: ./mvnw -B --no-transfer-progress checkstyle:check
 
-      # Os testes de integracao sobem PostgreSQL e RabbitMQ com Testcontainers, usando o Docker
-      # que ja vem no runner.
+      # Todos os modulos (um por servico). Os testes de integracao sobem PostgreSQL e RabbitMQ com
+      # Testcontainers, usando o Docker que ja vem no runner.
       - name: Build e testes
         run: ./mvnw -B --no-transfer-progress verify
 
-      - name: Publicar o jar
+      - name: Publicar os jars dos servicos
         uses: actions/upload-artifact@v4
         with:
-          name: backend-jar
-          path: backend/target/*.jar
+          name: backend-jars
+          path: backend/*/target/*.jar
           retention-days: 7
 
   frontend:

@@ -1,20 +1,20 @@
-# Etapa de build: compila o jar com o Maven Wrapper. Os testes rodam na CI, nao aqui: os de
-# integracao precisam de Docker (Testcontainers), que nao esta disponivel dentro do build.
+# Uma imagem por servico, a partir do mesmo Dockerfile: docker build --build-arg SERVICO=reserva backend
+# Etapa de build: compila o modulo do servico (e os de que ele depende) com o Maven Wrapper. Os testes
+# rodam na CI, nao aqui: os de integracao precisam de Docker (Testcontainers).
 FROM eclipse-temurin:21-jdk AS build
+ARG SERVICO
 WORKDIR /app
-COPY mvnw pom.xml ./
-COPY .mvn .mvn
-# Baixa as dependencias numa camada propria, reaproveitada enquanto o pom.xml nao mudar.
-RUN ./mvnw -B -q dependency:go-offline
-COPY config config
-COPY src src
-RUN ./mvnw -B -q package -DskipTests
+COPY . .
+# O cache do repositorio Maven sobrevive entre builds e entre servicos.
+RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q -pl "${SERVICO}" -am package -DskipTests
 
 # Etapa final: so o JRE e o jar, rodando sem root.
 FROM eclipse-temurin:21-jre
+ARG SERVICO
 WORKDIR /app
 RUN useradd --system --uid 10001 laboratorio
-COPY --from=build /app/target/*.jar app.jar
+COPY --from=build /app/${SERVICO}/target/${SERVICO}.jar app.jar
 USER laboratorio
-EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# Heap limitada: varios servicos dividem a mesma maquina (ADR 0006).
+ENV JAVA_OPTS="-Xmx256m"
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]

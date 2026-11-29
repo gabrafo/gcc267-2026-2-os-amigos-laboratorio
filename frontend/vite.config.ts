@@ -5,7 +5,8 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
-    // Em desenvolvimento, as chamadas para /api vao para o back-end, evitando problema de CORS.
+    // Em desenvolvimento, as chamadas para /api vao para o API Gateway do docker compose,
+    // evitando problema de CORS.
     proxy: {
       '/api': 'http://localhost:8080',
     },
