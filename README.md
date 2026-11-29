@@ -238,6 +238,8 @@ npm install
 npm run dev                  # servidor de desenvolvimento; /api vai para o gateway do Compose (8080)
 npm run build                # checagem de tipos + build de produção
 npm run lint                 # lint
+npm test                     # testes (Vitest, sem precisar da API)
+npm run cobertura            # testes com relatório de cobertura em coverage/
 ```
 
 ## Integração contínua
@@ -248,7 +250,7 @@ Request, em quatro jobs paralelos:
 | Job | Passos |
 | --- | --- |
 | **Back-end** | Checkstyle → `mvnw verify` de todos os módulos (unitários e integração com PostgreSQL e RabbitMQ via Testcontainers, com cobertura pelo JaCoCo) → análise no SonarCloud → publica os jars |
-| **Front-end** | `npm ci` → oxlint → `tsc` + build do Vite → análise no SonarCloud → publica o bundle |
+| **Front-end** | `npm ci` → oxlint → `tsc` + build do Vite → testes com cobertura (Vitest) → análise no SonarCloud → publica o bundle |
 | **Docker Compose** | build das imagens → sobe o sistema esperando os *healthchecks* → teste de fumaça → [teste de ponta a ponta](scripts/teste-ponta-a-ponta.sh) |
 | **Kubernetes (kind)** | [`cluster-subir.sh`](scripts/cluster-subir.sh) → teste de fumaça → teste de ponta a ponta com `AMBIENTE=k8s` |
 
