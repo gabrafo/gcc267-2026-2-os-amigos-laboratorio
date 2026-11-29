@@ -1,6 +1,6 @@
 # SPEC 0001 — Catálogo de recursos
 
-- **Status:** Rascunho
+- **Status:** Implementada
 - **Data:** 2026-10-08
 - **Autores:** Hugo Pontello
 - **Contextos afetados:** Catálogo
@@ -18,10 +18,13 @@ usuário consulte o catálogo.
 - [ADR 0002](../adr/0002-ddd-no-backend.md) — `Recurso` é um agregado do contexto de Catálogo, com
   mudanças de estado por métodos de domínio e sem setters públicos; o domínio não depende do Spring.
 - [ADR 0003](../adr/0003-spec-driven-development.md) — esta especificação precede a implementação.
+- [ADR 0004](../adr/0004-postgresql-com-schema-por-contexto.md) — os recursos ficam no schema
+  `catalogo` do PostgreSQL. O nome único é garantido por índice único sobre `lower(nome)`, inclusive
+  com cadastros simultâneos, e a mudança de estado bloqueia o recurso até o fim da transação.
 
-Ainda não há ADR de banco de dados. Até que exista, o repositório é implementado **em memória** (os
-dados se perdem ao reiniciar a aplicação). A interface do repositório fica no domínio, de modo que a
-troca pelo banco não altera o domínio nem a API.
+A primeira versão desta especificação usava um repositório em memória, enquanto não havia ADR de
+banco de dados. A interface do repositório ficou no domínio, e a troca pelo banco não alterou o
+domínio nem a API.
 
 ## Escopo
 
@@ -139,4 +142,3 @@ Erros respondem com `{ "mensagem": "..." }` em português.
 
 - Os valores de capacidade e a tabela de elegibilidade são provisórios e devem ser validados com o
   corpo técnico do departamento.
-- Banco de dados: a persistência em memória vale até o ADR de banco ser aceito.

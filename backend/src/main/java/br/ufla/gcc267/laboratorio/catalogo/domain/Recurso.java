@@ -17,13 +17,14 @@ public class Recurso {
     private final int capacidade;
     private EstadoOperacional estado;
 
-    private Recurso(String nome, TipoRecurso tipo, String localizacao, int capacidade) {
-        this.id = UUID.randomUUID();
+    private Recurso(UUID id, String nome, TipoRecurso tipo, String localizacao, int capacidade,
+            EstadoOperacional estado) {
+        this.id = id;
         this.nome = nome;
         this.tipo = tipo;
         this.localizacao = localizacao;
         this.capacidade = capacidade;
-        this.estado = EstadoOperacional.DISPONIVEL;
+        this.estado = estado;
     }
 
     public static Recurso cadastrar(String nome, TipoRecurso tipo, String localizacao, int capacidade) {
@@ -45,7 +46,14 @@ public class Recurso {
         if (tipo == TipoRecurso.EQUIPAMENTO && capacidade != 1) {
             throw new DadosInvalidosException("A capacidade de um equipamento deve ser 1.");
         }
-        return new Recurso(nomeLimpo, tipo, localizacaoLimpa, capacidade);
+        return new Recurso(UUID.randomUUID(), nomeLimpo, tipo, localizacaoLimpa, capacidade,
+                EstadoOperacional.DISPONIVEL);
+    }
+
+    /** Recria um recurso ja gravado, sem repetir as validacoes do cadastro. Uso exclusivo do repositorio. */
+    public static Recurso reconstituir(UUID id, String nome, TipoRecurso tipo, String localizacao, int capacidade,
+            EstadoOperacional estado) {
+        return new Recurso(id, nome, tipo, localizacao, capacidade, estado);
     }
 
     public void enviarParaManutencao() {

@@ -1,6 +1,6 @@
 # SPEC 0002 — Solicitar reserva
 
-- **Status:** Aprovada
+- **Status:** Implementada
 - **Data:** 2026-10-09
 - **Autores:** Hugo Pontello
 - **Contextos afetados:** Reserva, Catálogo (consulta)
@@ -20,7 +20,11 @@ reservas.
 - [SPEC 0001](0001-catalogo-de-recursos.md) — define o que é um recurso reservável e a elegibilidade
   por perfil.
 
-Como na SPEC 0001, a persistência é **em memória** até existir ADR de banco de dados.
+- [ADR 0004](../adr/0004-postgresql-com-schema-por-contexto.md) — as reservas ficam no schema
+  `reserva` do PostgreSQL. A atomicidade dos passos 4 a 6 vem de *advisory locks* de transação, e
+  uma *exclusion constraint* impede reservas confirmadas sobrepostas.
+- [SPEC 0003](0003-notificacao-de-reservas.md) — a confirmação e o cancelamento publicam eventos,
+  gravados na mesma transação da reserva.
 
 ## Escopo
 
@@ -35,7 +39,8 @@ Não entra:
 
 - Autenticação: o solicitante se identifica por um texto (e-mail ou matrícula) e informa o perfil.
 - Reserva recorrente (semestre inteiro) e prioridade de aula sobre uso individual.
-- Notificação de confirmação e cancelamento por manutenção: especificações próprias.
+- Notificação de confirmação e cancelamento: [SPEC 0003](0003-notificacao-de-reservas.md).
+- Cancelamento por manutenção: especificação própria.
 - Registro de retirada e devolução de equipamentos.
 
 ## Comportamento
@@ -52,8 +57,9 @@ Não entra:
 
 Os passos 4 a 6 ocorrem de forma atômica: duas solicitações simultâneas não podem ser ambas
 confirmadas se, juntas, violarem o conflito de agenda (mesmo recurso) ou o limite de reservas ativas
-(mesmo solicitante, ainda que para recursos diferentes). Com o repositório em memória, basta
-serializar as solicitações no serviço de aplicação.
+(mesmo solicitante, ainda que para recursos diferentes). A transação obtém uma trava pelo recurso e
+outra pelo solicitante antes de verificar o limite e o conflito, e as libera no fim. Isso vale com
+mais de uma instância da aplicação ([ADR 0004](../adr/0004-postgresql-com-schema-por-contexto.md)).
 
 O passo 3 fica fora do bloco atômico, porque lê dados de outro contexto. Se o recurso entrar em
 manutenção entre a consulta e a confirmação, a reserva é confirmada mesmo assim. Essa é a janela de

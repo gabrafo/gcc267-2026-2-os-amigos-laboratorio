@@ -10,13 +10,13 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-import org.springframework.stereotype.Repository;
-
 import br.ufla.gcc267.laboratorio.catalogo.domain.Recurso;
 import br.ufla.gcc267.laboratorio.catalogo.domain.RecursoRepository;
 
-/** Guarda os recursos em memoria ate o banco de dados ser definido em ADR. */
-@Repository
+/**
+ * Repositorio em memoria para os testes que nao precisam de banco. Sem @Repository, para que a
+ * varredura de componentes dos testes de integracao nao o encontre: quem usa, importa explicitamente.
+ */
 public class RecursoRepositoryEmMemoria implements RecursoRepository {
 
     // Collator ordena como no dicionario: ignora caixa e coloca "Optica" com acento antes de "Zoologia".
@@ -32,6 +32,11 @@ public class RecursoRepositoryEmMemoria implements RecursoRepository {
     @Override
     public Optional<Recurso> buscarPorId(UUID id) {
         return Optional.ofNullable(recursos.get(id));
+    }
+
+    @Override
+    public Optional<Recurso> buscarPorIdParaAlterar(UUID id) {
+        return buscarPorId(id);
     }
 
     @Override

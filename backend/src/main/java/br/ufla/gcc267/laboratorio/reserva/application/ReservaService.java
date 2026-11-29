@@ -7,15 +7,19 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import br.ufla.gcc267.laboratorio.reserva.domain.Perfil;
 import br.ufla.gcc267.laboratorio.reserva.domain.Periodo;
 import br.ufla.gcc267.laboratorio.reserva.domain.Reserva;
+import br.ufla.gcc267.laboratorio.reserva.domain.ReservaCancelada;
+import br.ufla.gcc267.laboratorio.reserva.domain.ReservaConfirmada;
 import br.ufla.gcc267.laboratorio.reserva.domain.ReservaRepository;
 import br.ufla.gcc267.laboratorio.reserva.domain.Solicitante;
 
-/** Casos de uso da Reserva (SPEC 0002). */
+/** Casos de uso da Reserva (SPEC 0002). Cada metodo roda em uma transacao. */
 @Service
+@Transactional
 public class ReservaService {
 
     /** Fuso do campus. O "agora" e calculado nele, qualquer que seja o fuso do servidor. */
@@ -23,11 +27,14 @@ public class ReservaService {
 
     private final ReservaRepository repositorio;
     private final ConsultaCatalogo catalogo;
+    private final PublicadorDeEventos eventos;
     private final Clock relogio;
 
-    public ReservaService(ReservaRepository repositorio, ConsultaCatalogo catalogo, Clock relogio) {
+    public ReservaService(ReservaRepository repositorio, ConsultaCatalogo catalogo, PublicadorDeEventos eventos,
+            Clock relogio) {
         this.repositorio = repositorio;
         this.catalogo = catalogo;
+        this.eventos = eventos;
         this.relogio = relogio.withZone(FUSO);
     }
 
@@ -50,10 +57,12 @@ public class ReservaService {
     }
 
     /**
-     * Passos 4 a 6. synchronized para que duas solicitacoes simultaneas nao passem juntas pelo
-     * limite ou pelo conflito (repositorio em memoria).
+     * Passos 4 a 6, e a gravacao do evento de confirmacao na mesma transacao (SPEC 0003). A trava
+     * vale ate o fim da transacao, para que duas solicitacoes simultaneas nao passem juntas pelo
+     * limite ou pelo conflito, mesmo com varias instancias da aplicacao (ADR 0004).
      */
-    private synchronized void confirmar(Reserva reserva) {
+    private void confirmar(Reserva reserva) {
+        repositorio.travarAgenda(reserva.getRecursoId(), reserva.getSolicitante());
         LocalDateTime agora = agora();
         long ativas = repositorio.listarPorSolicitante(reserva.getSolicitante()).stream()
                 .filter(r -> r.estaAtiva(agora))
@@ -68,12 +77,15 @@ public class ReservaService {
             throw new ConflitoDeAgendaException();
         }
         repositorio.salvar(reserva);
+        eventos.publicar(ReservaConfirmada.de(reserva, relogio.instant()));
     }
 
-    public synchronized Reserva cancelar(UUID id, String solicitante) {
-        Reserva reserva = repositorio.buscarPorId(id).orElseThrow(() -> new ReservaNaoEncontradaException(id));
+    public Reserva cancelar(UUID id, String solicitante) {
+        Reserva reserva = repositorio.buscarPorIdParaAlterar(id)
+                .orElseThrow(() -> new ReservaNaoEncontradaException(id));
         reserva.cancelar(new Solicitante(solicitante), agora());
         repositorio.salvar(reserva);
+        eventos.publicar(ReservaCancelada.de(reserva, relogio.instant()));
         return reserva;
     }
 

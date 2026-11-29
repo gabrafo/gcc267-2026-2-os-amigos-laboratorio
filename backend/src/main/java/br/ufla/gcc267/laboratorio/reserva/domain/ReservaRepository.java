@@ -10,6 +10,15 @@ public interface ReservaRepository {
 
     Optional<Reserva> buscarPorId(UUID id);
 
+    /** Como buscarPorId, mas impede que outra transacao altere a reserva ate o fim desta. */
+    Optional<Reserva> buscarPorIdParaAlterar(UUID id);
+
+    /**
+     * Impede, ate o fim da transacao, que outra confirmacao para o mesmo recurso ou para o mesmo
+     * solicitante avance. Torna atomicas as verificacoes de conflito e de limite (SPEC 0002).
+     */
+    void travarAgenda(UUID recursoId, Solicitante solicitante);
+
     /** Reservas do recurso, ordenadas pelo inicio. */
     List<Reserva> listarPorRecurso(UUID recursoId);
 

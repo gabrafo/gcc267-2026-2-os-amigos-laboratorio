@@ -24,13 +24,15 @@ import br.ufla.gcc267.laboratorio.catalogo.infrastructure.RecursoRepositoryEmMem
 import br.ufla.gcc267.laboratorio.reserva.application.ReservaService;
 import br.ufla.gcc267.laboratorio.reserva.domain.Perfil;
 import br.ufla.gcc267.laboratorio.reserva.infrastructure.ConsultaCatalogoLocal;
+import br.ufla.gcc267.laboratorio.reserva.infrastructure.PublicadorDeEventosEmMemoria;
 import br.ufla.gcc267.laboratorio.reserva.infrastructure.ReservaRepositoryEmMemoria;
 
 // Usa o Catalogo de verdade (em memoria) e um relogio fixo: segunda, 19/10/2026, 10:00 no campus.
 // O repositorio e compartilhado entre os testes, por isso cada teste cadastra o proprio recurso.
 @WebMvcTest(ReservaController.class)
 @Import({ReservaService.class, ReservaRepositoryEmMemoria.class, ConsultaCatalogoLocal.class,
-        CatalogoService.class, RecursoRepositoryEmMemoria.class, ReservaControllerTest.RelogioFixo.class})
+        PublicadorDeEventosEmMemoria.class, CatalogoService.class, RecursoRepositoryEmMemoria.class,
+        ReservaControllerTest.RelogioFixo.class})
 class ReservaControllerTest {
 
     private static final String URL = "/api/reservas";

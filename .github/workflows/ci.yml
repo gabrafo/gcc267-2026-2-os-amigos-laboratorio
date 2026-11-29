@@ -38,6 +38,8 @@ jobs:
       - name: Lint (Checkstyle)
         run: ./mvnw -B --no-transfer-progress checkstyle:check
 
+      # Os testes de integracao sobem PostgreSQL e RabbitMQ com Testcontainers, usando o Docker
+      # que ja vem no runner.
       - name: Build e testes
         run: ./mvnw -B --no-transfer-progress verify
 
@@ -83,3 +85,31 @@ jobs:
           name: frontend-dist
           path: frontend/dist
           retention-days: 7
+
+  compose:
+    name: Docker Compose
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Credenciais descartaveis, so para este job: o .env real nunca e versionado.
+      - name: Criar o .env
+        run: cp .env.example .env
+
+      - name: Build das imagens
+        run: docker compose build
+
+      - name: Subir o sistema
+        run: docker compose up -d --wait --wait-timeout 180
+
+      - name: Teste de fumaca pelo front-end
+        run: curl -fsS http://localhost:3000/api/health
+
+      - name: Logs em caso de falha
+        if: failure()
+        run: docker compose logs
+
+      - name: Derrubar
+        if: always()
+        run: docker compose down -v
