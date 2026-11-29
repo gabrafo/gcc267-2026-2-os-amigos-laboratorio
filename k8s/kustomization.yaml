@@ -17,3 +17,5 @@ resources:
   - servicos/reserva.yaml
   - servicos/notificacao.yaml
   - servicos/painel.yaml
+  - borda/gateway.yaml
+  - borda/frontend.yaml
