@@ -42,15 +42,13 @@ jobs:
         run: ./mvnw -B --no-transfer-progress checkstyle:check
 
       # Todos os modulos (um por servico). Os testes de integracao sobem PostgreSQL e RabbitMQ com
-      # Testcontainers, usando o Docker que ja vem no runner.
-      - name: Build e testes
-        run: ./mvnw -B --no-transfer-progress verify
-
-      # Usa as classes compiladas e os relatorios do JaCoCo gerados pelo verify.
-      - name: Analise no SonarCloud
+      # Testcontainers, usando o Docker que ja vem no runner. A analise roda na mesma invocacao do
+      # verify: numa invocacao separada, o Maven nao resolve o chassi no reactor e a analise dos
+      # servicos fica sem as classes dele.
+      - name: Build, testes e analise no SonarCloud
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: ./mvnw -B --no-transfer-progress sonar:sonar
+        run: ./mvnw -B --no-transfer-progress verify sonar:sonar
 
       - name: Publicar os jars dos servicos
         uses: actions/upload-artifact@v4

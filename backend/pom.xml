@@ -44,7 +44,7 @@
 		<finalName>${project.artifactId}</finalName>
 		<pluginManagement>
 			<plugins>
-				<!-- Analise no SonarCloud: ./mvnw sonar:sonar, depois do verify. -->
+				<!-- Analise no SonarCloud: ./mvnw verify sonar:sonar -->
 				<plugin>
 					<groupId>org.sonarsource.scanner.maven</groupId>
 					<artifactId>sonar-maven-plugin</artifactId>
