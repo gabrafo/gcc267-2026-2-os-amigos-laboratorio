@@ -4,6 +4,11 @@
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 name: laboratorio
+# Porta fixa para a API do cluster. Sem isso o kind sorteia uma porta na faixa efemera (32768-60999),
+# que o Docker rootless com rede pasta nao repassa para a maquina.
+networking:
+  apiServerAddress: 127.0.0.1
+  apiServerPort: 6443
 nodes:
   - role: control-plane
     extraPortMappings:
