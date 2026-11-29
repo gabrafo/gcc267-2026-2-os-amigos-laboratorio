@@ -247,12 +247,24 @@ Request, em quatro jobs paralelos:
 
 | Job | Passos |
 | --- | --- |
-| **Back-end** | Checkstyle → `mvnw verify` de todos os módulos (unitários e integração com PostgreSQL e RabbitMQ via Testcontainers) → publica os jars |
-| **Front-end** | `npm ci` → oxlint → `tsc` + build do Vite → publica o bundle |
+| **Back-end** | Checkstyle → `mvnw verify` de todos os módulos (unitários e integração com PostgreSQL e RabbitMQ via Testcontainers, com cobertura pelo JaCoCo) → análise no SonarCloud → publica os jars |
+| **Front-end** | `npm ci` → oxlint → `tsc` + build do Vite → análise no SonarCloud → publica o bundle |
 | **Docker Compose** | build das imagens → sobe o sistema esperando os *healthchecks* → teste de fumaça → [teste de ponta a ponta](scripts/teste-ponta-a-ponta.sh) |
 | **Kubernetes (kind)** | [`cluster-subir.sh`](scripts/cluster-subir.sh) → teste de fumaça → teste de ponta a ponta com `AMBIENTE=k8s` |
 
 `main` só recebe código via Pull Request com a CI verde.
+
+### SonarCloud
+
+O repositório tem dois projetos no SonarCloud, na organização `gabrafo`: o do back-end
+(`gabrafo_gcc267-laboratorio-backend`, configurado em [`backend/pom.xml`](backend/pom.xml)) e o do
+front-end (`gabrafo_gcc267-laboratorio-frontend`, em
+[`frontend/sonar-project.properties`](frontend/sonar-project.properties)). A análise do back-end usa o
+plugin do Maven, que lê as classes compiladas e a cobertura gerada pelo `verify`. A do front-end usa a
+action `SonarSource/sonarqube-scan-action`.
+
+Os dois jobs precisam do *secret* `SONAR_TOKEN` no repositório. Nos dois projetos, a *Automatic
+Analysis* do SonarCloud fica desligada, porque a análise roda na CI.
 
 ## Licença
 

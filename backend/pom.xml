@@ -29,12 +29,52 @@
 		<checkstyle.version>10.26.1</checkstyle.version>
 		<maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
 		<resilience4j.version>2.4.0</resilience4j.version>
+		<jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
+		<sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
+
+		<!-- Projeto do back-end no SonarCloud. O front-end e outro projeto, em frontend/sonar-project.properties. -->
+		<sonar.host.url>https://sonarcloud.io</sonar.host.url>
+		<sonar.organization>gabrafo</sonar.organization>
+		<sonar.projectKey>gabrafo_gcc267-laboratorio-backend</sonar.projectKey>
+		<sonar.projectName>gcc267-laboratorio-backend</sonar.projectName>
 	</properties>
 
 	<build>
 		<!-- Jar sem versao no nome (catalogo.jar), para o Dockerfile achar o de cada servico. -->
 		<finalName>${project.artifactId}</finalName>
+		<pluginManagement>
+			<plugins>
+				<!-- Analise no SonarCloud: ./mvnw verify sonar:sonar -->
+				<plugin>
+					<groupId>org.sonarsource.scanner.maven</groupId>
+					<artifactId>sonar-maven-plugin</artifactId>
+					<version>${sonar-maven-plugin.version}</version>
+				</plugin>
+			</plugins>
+		</pluginManagement>
 		<plugins>
+			<!-- Cobertura dos testes: o verify gera target/site/jacoco/jacoco.xml em cada modulo, que o
+			     SonarCloud le. -->
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>${jacoco-maven-plugin.version}</version>
+				<executions>
+					<execution>
+						<id>prepare-agent</id>
+						<goals>
+							<goal>prepare-agent</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>report</id>
+						<phase>verify</phase>
+						<goals>
+							<goal>report</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
 			<!-- Lint: ver config/checkstyle/checkstyle.xml. Roda com ./mvnw checkstyle:check -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
