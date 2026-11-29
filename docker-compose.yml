@@ -3,7 +3,7 @@
 # http://localhost:15672. As credenciais vem do .env, que nao e versionado.
 #
 # Cada servico tem o proprio banco (ADR 0006). Os servicos nao expoem porta na maquina: a API so e
-# acessivel pelo gateway. Os bancos expoem portas (5441 a 5443) para rodar um servico fora do Docker;
+# acessivel pelo gateway. Os bancos expoem portas (5441 a 5444) para rodar um servico fora do Docker;
 # mude-as no .env se ja estiverem em uso.
 
 services:
@@ -51,6 +51,22 @@ services:
       - postgres-notificacao:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d notificacao"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  postgres-painel:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: painel
+      POSTGRES_USER: ${PAINEL_DB_USER:?defina PAINEL_DB_USER no .env}
+      POSTGRES_PASSWORD: ${PAINEL_DB_PASSWORD:?defina PAINEL_DB_PASSWORD no .env}
+    ports:
+      - "${PAINEL_DB_PORT:-5444}:5432"
+    volumes:
+      - postgres-painel:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d painel"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -150,6 +166,33 @@ services:
       retries: 12
       start_period: 30s
 
+  # Read model de ocupacao (CQRS, ADR 0009): so consome eventos e responde consultas.
+  painel:
+    build:
+      context: ./backend
+      args:
+        SERVICO: painel
+    environment:
+      PAINEL_DB_HOST: postgres-painel
+      PAINEL_DB_PORT: "5432"
+      PAINEL_DB_USER: ${PAINEL_DB_USER}
+      PAINEL_DB_PASSWORD: ${PAINEL_DB_PASSWORD}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    depends_on:
+      postgres-painel:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8084/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
   # API Gateway (ADR 0006). Nao depende dos servicos: sobe e responde mesmo com algum fora do ar.
   gateway:
     image: nginx:1.27-alpine
@@ -175,4 +218,5 @@ volumes:
   postgres-catalogo:
   postgres-reserva:
   postgres-notificacao:
+  postgres-painel:
   rabbitmq-dados:
