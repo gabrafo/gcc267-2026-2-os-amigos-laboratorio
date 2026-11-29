@@ -5,6 +5,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import br.ufla.gcc267.laboratorio.catalogo.domain.Perfil;
 import br.ufla.gcc267.laboratorio.catalogo.domain.Recurso;
@@ -12,11 +13,11 @@ import br.ufla.gcc267.laboratorio.catalogo.domain.RecursoRepository;
 import br.ufla.gcc267.laboratorio.catalogo.domain.TipoRecurso;
 
 /**
- * Casos de uso do Catalogo.
- * Os metodos que alteram dados sao synchronized para que dois pedidos simultaneos nao cadastrem o
- * mesmo nome nem mudem o estado do mesmo recurso ao mesmo tempo (repositorio em memoria).
+ * Casos de uso do Catalogo. Cada metodo roda em uma transacao. Dois cadastros simultaneos com o
+ * mesmo nome esbarram no indice unico do banco, e a mudanca de estado bloqueia o recurso (ADR 0004).
  */
 @Service
+@Transactional
 public class CatalogoService {
 
     private final RecursoRepository repositorio;
@@ -25,7 +26,7 @@ public class CatalogoService {
         this.repositorio = repositorio;
     }
 
-    public synchronized Recurso cadastrar(String nome, TipoRecurso tipo, String localizacao, int capacidade) {
+    public Recurso cadastrar(String nome, TipoRecurso tipo, String localizacao, int capacidade) {
         Recurso recurso = Recurso.cadastrar(nome, tipo, localizacao, capacidade);
         if (repositorio.existeComNome(recurso.getNome())) {
             throw new NomeDuplicadoException(recurso.getNome());
@@ -54,8 +55,9 @@ public class CatalogoService {
         return alterarEstado(id, Recurso::darBaixa);
     }
 
-    private synchronized Recurso alterarEstado(UUID id, Consumer<Recurso> transicao) {
-        Recurso recurso = buscar(id);
+    private Recurso alterarEstado(UUID id, Consumer<Recurso> transicao) {
+        Recurso recurso = repositorio.buscarPorIdParaAlterar(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException(id));
         transicao.accept(recurso);
         repositorio.salvar(recurso);
         return recurso;

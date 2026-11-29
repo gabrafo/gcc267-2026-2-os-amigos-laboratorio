@@ -10,6 +10,9 @@ public interface RecursoRepository {
 
     Optional<Recurso> buscarPorId(UUID id);
 
+    /** Como buscarPorId, mas impede que outra transacao altere o recurso ate o fim desta. */
+    Optional<Recurso> buscarPorIdParaAlterar(UUID id);
+
     List<Recurso> listarTodos();
 
     boolean existeComNome(String nome);
