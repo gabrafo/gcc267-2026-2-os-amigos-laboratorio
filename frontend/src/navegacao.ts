@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 
-export type Rota = 'catalogo' | 'reservas'
+export type Rota = 'catalogo' | 'reservas' | 'notificacoes'
 
-const ROTAS: Rota[] = ['catalogo', 'reservas']
+const ROTAS: Rota[] = ['catalogo', 'reservas', 'notificacoes']
 const INICIAL: Rota = 'catalogo'
 
 function rotaDoEndereco(): Rota {
