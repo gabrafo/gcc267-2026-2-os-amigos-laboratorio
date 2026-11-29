@@ -13,5 +13,5 @@ export type Notificacao = {
 
 /** Historico do destinatario, da mais recente para a mais antiga (SPEC 0003). */
 export async function notificacoesDe(destinatario: string): Promise<Notificacao[]> {
-  return lerResposta(await fetch(`/api/notificacoes?destinatario=${encodeURIComponent(destinatario)}`))
+  return lerResposta(await fetch(`/api/notificacoes?${new URLSearchParams({ destinatario })}`))
 }

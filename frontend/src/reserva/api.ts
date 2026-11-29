@@ -30,11 +30,11 @@ export const nomesDosEstados: Record<EstadoReserva, string> = {
 const URL = '/api/reservas'
 
 export async function agendaDoRecurso(recursoId: string): Promise<Reserva[]> {
-  return lerResposta(await fetch(`${URL}?recursoId=${encodeURIComponent(recursoId)}`))
+  return lerResposta(await fetch(`${URL}?${new URLSearchParams({ recursoId })}`))
 }
 
 export async function reservasDoSolicitante(solicitante: string): Promise<Reserva[]> {
-  return lerResposta(await fetch(`${URL}?solicitante=${encodeURIComponent(solicitante)}`))
+  return lerResposta(await fetch(`${URL}?${new URLSearchParams({ solicitante })}`))
 }
 
 export async function solicitarReserva(nova: NovaReserva): Promise<Reserva> {
