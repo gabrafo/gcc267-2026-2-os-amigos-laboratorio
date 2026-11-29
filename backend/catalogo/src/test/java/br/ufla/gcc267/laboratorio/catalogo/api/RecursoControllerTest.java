@@ -18,13 +18,14 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import br.ufla.gcc267.laboratorio.catalogo.application.CatalogoService;
 import br.ufla.gcc267.laboratorio.catalogo.domain.Recurso;
 import br.ufla.gcc267.laboratorio.catalogo.domain.TipoRecurso;
+import br.ufla.gcc267.laboratorio.catalogo.infrastructure.MensagensProcessadasEmMemoria;
 import br.ufla.gcc267.laboratorio.catalogo.infrastructure.PublicadorDeEventosEmMemoria;
 import br.ufla.gcc267.laboratorio.catalogo.infrastructure.RecursoRepositoryEmMemoria;
 
 // O repositorio em memoria e compartilhado entre os testes, por isso cada teste usa nomes proprios.
 @WebMvcTest(RecursoController.class)
 @Import({CatalogoService.class, RecursoRepositoryEmMemoria.class, PublicadorDeEventosEmMemoria.class,
-        RecursoControllerTest.Relogio.class})
+        MensagensProcessadasEmMemoria.class, RecursoControllerTest.Relogio.class})
 class RecursoControllerTest {
 
     @TestConfiguration

@@ -3,6 +3,7 @@ package br.ufla.gcc267.laboratorio.catalogo.infrastructure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -58,8 +59,11 @@ class RecursoRepositoryJdbcTest {
         repositorio.salvar(Recurso.cadastrar("Zoologia", TipoRecurso.LABORATORIO, "DBI", 30));
         repositorio.salvar(Recurso.cadastrar("Óptica", TipoRecurso.LABORATORIO, "DFI", 30));
 
+        // Outros testes do mesmo contexto gravam recursos que ficam no banco: olha so os deste teste.
+        List<String> deste = List.of("Lab Redes", "bancada 1", "Kit Arduino", "Zoologia", "Óptica");
         assertThat(repositorio.listarTodos())
                 .extracting(Recurso::getNome)
+                .filteredOn(deste::contains)
                 .containsExactly("bancada 1", "Kit Arduino", "Lab Redes", "Óptica", "Zoologia");
     }
 

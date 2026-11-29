@@ -2,12 +2,16 @@ package br.ufla.gcc267.laboratorio.catalogo.application;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.ufla.gcc267.laboratorio.catalogo.domain.EstadoOperacional;
 import br.ufla.gcc267.laboratorio.catalogo.domain.EventoDeRecurso;
 import br.ufla.gcc267.laboratorio.catalogo.domain.Perfil;
 import br.ufla.gcc267.laboratorio.catalogo.domain.Recurso;
@@ -24,13 +28,18 @@ import br.ufla.gcc267.laboratorio.catalogo.domain.TipoRecurso;
 @Transactional
 public class CatalogoService {
 
+    private static final Logger LOG = LoggerFactory.getLogger(CatalogoService.class);
+
     private final RecursoRepository repositorio;
     private final PublicadorDeEventos eventos;
+    private final MensagensProcessadas processadas;
     private final Clock relogio;
 
-    public CatalogoService(RecursoRepository repositorio, PublicadorDeEventos eventos, Clock relogio) {
+    public CatalogoService(RecursoRepository repositorio, PublicadorDeEventos eventos,
+            MensagensProcessadas processadas, Clock relogio) {
         this.repositorio = repositorio;
         this.eventos = eventos;
+        this.processadas = processadas;
         this.relogio = relogio;
     }
 
@@ -72,6 +81,27 @@ public class CatalogoService {
         repositorio.salvar(recurso);
         publicar(evento, recurso);
         return recurso;
+    }
+
+    /**
+     * Compensacao da SAGA de manutencao (SPEC 0004, ADR 0008), ao receber ManutencaoRecusada: o
+     * recurso estava em uso, entao volta a Disponivel. Se o tecnico ja o liberou ou deu baixa nesse
+     * meio-tempo, nada e feito. Uma segunda entrega da mesma mensagem nao tem efeito.
+     */
+    public void reverterManutencao(UUID mensagemId, UUID recursoId) {
+        if (!processadas.registrarSeNova(mensagemId)) {
+            return;
+        }
+        Optional<Recurso> encontrado = repositorio.buscarPorIdParaAlterar(recursoId);
+        if (encontrado.isEmpty() || encontrado.get().getEstado() != EstadoOperacional.EM_MANUTENCAO) {
+            LOG.info("Manutenção do recurso {} não revertida: o recurso não está mais em manutenção.", recursoId);
+            return;
+        }
+        Recurso recurso = encontrado.get();
+        recurso.liberar();
+        repositorio.salvar(recurso);
+        publicar(TipoDeEventoDeRecurso.MANUTENCAO_REVERTIDA, recurso);
+        LOG.info("Manutenção do recurso {} revertida: havia uma reserva em uso.", recursoId);
     }
 
     private void publicar(TipoDeEventoDeRecurso tipo, Recurso recurso) {
