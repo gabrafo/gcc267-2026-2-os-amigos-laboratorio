@@ -1,6 +1,7 @@
 package br.ufla.gcc267.laboratorio.reserva.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDateTime;
@@ -101,6 +102,6 @@ class ReservaRepositoryJdbcTest {
 
     @Test
     void travarAgendaFuncionaDentroDaTransacao() {
-        repositorio.travarAgenda(UUID.randomUUID(), JOAO);
+        assertThatCode(() -> repositorio.travarAgenda(UUID.randomUUID(), JOAO)).doesNotThrowAnyException();
     }
 }

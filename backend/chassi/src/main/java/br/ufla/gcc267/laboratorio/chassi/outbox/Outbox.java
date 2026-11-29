@@ -19,18 +19,19 @@ public class Outbox {
 
     private final JdbcClient jdbc;
     private final JsonMapper json;
-    private final String tabela;
+    private final String sqlGravar;
 
     public Outbox(JdbcClient jdbc, JsonMapper json, OutboxProperties propriedades) {
         this.jdbc = jdbc;
         this.json = json;
-        this.tabela = propriedades.tabela();
+        // O nome da tabela ja foi validado em OutboxProperties. O SQL e montado uma vez, aqui.
+        this.sqlGravar = "INSERT INTO " + propriedades.tabela() + " (id, tipo, routing_key, payload, correlation_id)"
+                + " VALUES (:id, :tipo, :routingKey, CAST(:payload AS jsonb), :correlationId)";
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void gravar(UUID eventoId, String tipo, String routingKey, Object evento) {
-        jdbc.sql("INSERT INTO " + tabela + " (id, tipo, routing_key, payload, correlation_id)"
-                + " VALUES (:id, :tipo, :routingKey, CAST(:payload AS jsonb), :correlationId)")
+        jdbc.sql(sqlGravar)
                 .param("id", eventoId)
                 .param("tipo", tipo)
                 .param("routingKey", routingKey)

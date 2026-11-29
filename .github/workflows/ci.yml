@@ -88,6 +88,10 @@ jobs:
       - name: Build (tsc + vite)
         run: npm run build
 
+      # Vitest com jsdom. Gera coverage/lcov.info, lido pela analise do SonarCloud.
+      - name: Testes com cobertura
+        run: npm run cobertura
+
       # Configuracao em frontend/sonar-project.properties.
       - name: Analise no SonarCloud
         uses: SonarSource/sonarqube-scan-action@v8
