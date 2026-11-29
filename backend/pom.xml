@@ -17,6 +17,7 @@
 
 	<!-- Um modulo por servico, cada um com aplicacao Spring Boot e banco proprios. -->
 	<modules>
+		<module>chassi</module>
 		<module>catalogo</module>
 		<module>reserva</module>
 		<module>notificacao</module>

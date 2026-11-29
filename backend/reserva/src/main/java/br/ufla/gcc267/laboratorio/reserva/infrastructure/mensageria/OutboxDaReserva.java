@@ -1,44 +1,29 @@
 package br.ufla.gcc267.laboratorio.reserva.infrastructure.mensageria;
 
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
-import tools.jackson.databind.json.JsonMapper;
-
+import br.ufla.gcc267.laboratorio.chassi.outbox.Outbox;
 import br.ufla.gcc267.laboratorio.reserva.application.PublicadorDeEventos;
 import br.ufla.gcc267.laboratorio.reserva.domain.EventoDeReserva;
 import br.ufla.gcc267.laboratorio.reserva.domain.ReservaCancelada;
 import br.ufla.gcc267.laboratorio.reserva.domain.ReservaConfirmada;
 
 /**
- * Publica um evento gravando-o na tabela reserva.outbox. Nao fala com o broker: quem envia e o
- * RelayDoOutbox. MANDATORY garante que a gravacao acontece na transacao de quem alterou a reserva.
+ * Publica os eventos da Reserva pelo Outbox do chassi, na tabela reserva.outbox e no exchange
+ * reserva.eventos (ADR 0005). Aqui fica so o que e da Reserva: o tipo e a routing key de cada evento.
  */
 @Component
 public class OutboxDaReserva implements PublicadorDeEventos {
 
-    private final JdbcClient jdbc;
-    private final JsonMapper json;
+    private final Outbox outbox;
 
-    public OutboxDaReserva(JdbcClient jdbc, JsonMapper json) {
-        this.jdbc = jdbc;
-        this.json = json;
+    public OutboxDaReserva(Outbox outbox) {
+        this.outbox = outbox;
     }
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY)
     public void publicar(EventoDeReserva evento) {
-        jdbc.sql("""
-                INSERT INTO reserva.outbox (id, tipo, routing_key, payload)
-                VALUES (:id, :tipo, :routingKey, CAST(:payload AS jsonb))
-                """)
-                .param("id", evento.eventoId())
-                .param("tipo", evento.getClass().getSimpleName())
-                .param("routingKey", routingKey(evento))
-                .param("payload", json.writeValueAsString(evento))
-                .update();
+        outbox.gravar(evento.eventoId(), evento.getClass().getSimpleName(), routingKey(evento), evento);
     }
 
     private static String routingKey(EventoDeReserva evento) {

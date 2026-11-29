@@ -43,6 +43,7 @@ import br.ufla.gcc267.laboratorio.reserva.infrastructure.ConsultaCatalogoEmMemor
 @Import({ContainersDeTeste.class, CatalogoSimuladoDeTeste.class})
 class OutboxDaReservaTest {
 
+    private static final String EXCHANGE = "reserva.eventos";
     private static final String FILA = "teste.outbox-da-reserva";
     private static final Duration ESPERA = Duration.ofSeconds(10);
 
@@ -70,7 +71,7 @@ class OutboxDaReservaTest {
         admin.declareQueue(fila);
         admin.purgeQueue(FILA, false);
         Binding ligacao = BindingBuilder.bind(fila)
-                .to(new TopicExchange(MensageriaReservaConfig.EXCHANGE))
+                .to(new TopicExchange(EXCHANGE))
                 .with("reserva.#");
         admin.declareBinding(ligacao);
     }
