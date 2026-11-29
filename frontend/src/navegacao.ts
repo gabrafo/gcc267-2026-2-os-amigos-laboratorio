@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 
-export type Rota = 'catalogo' | 'reservas' | 'notificacoes'
+export type Rota = 'painel' | 'catalogo' | 'reservas' | 'notificacoes'
 
-const ROTAS: Rota[] = ['catalogo', 'reservas', 'notificacoes']
-const INICIAL: Rota = 'catalogo'
+const ROTAS: Rota[] = ['painel', 'catalogo', 'reservas', 'notificacoes']
+const INICIAL: Rota = 'painel'
 
 function rotaDoEndereco(): Rota {
   const nome = window.location.hash.replace(/^#\/?/, '')

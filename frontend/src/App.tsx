@@ -1,16 +1,18 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Bell, CalendarClock, LayoutGrid, type LucideIcon } from 'lucide-react'
+import { Bell, CalendarClock, ChartColumn, LayoutGrid, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import './App.css'
 import CatalogoPage from './catalogo/CatalogoPage'
 import { useAtualizacaoPeriodica } from './compartilhado/useAtualizacaoPeriodica'
 import { enderecoDe, useRota, type Rota } from './navegacao'
 import NotificacoesPage from './notificacao/NotificacoesPage'
+import PainelPage from './painel/PainelPage'
 import ReservaPage from './reserva/ReservaPage'
 
 type StatusApi = 'verificando' | 'online' | 'offline'
 
 const ABAS: { rota: Rota; nome: string; icone: LucideIcon }[] = [
+  { rota: 'painel', nome: 'Painel', icone: ChartColumn },
   { rota: 'catalogo', nome: 'Catálogo', icone: LayoutGrid },
   { rota: 'reservas', nome: 'Reservas', icone: CalendarClock },
   { rota: 'notificacoes', nome: 'Notificações', icone: Bell },
@@ -24,6 +26,8 @@ const NOMES_DO_STATUS: Record<StatusApi, string> = {
 
 function Tela({ rota }: { rota: Rota }) {
   switch (rota) {
+    case 'painel':
+      return <PainelPage />
     case 'catalogo':
       return <CatalogoPage />
     case 'reservas':
@@ -47,7 +51,7 @@ function App() {
     <>
       <header className="topo">
         <div className="topo-conteudo">
-          <a className="marca" href={enderecoDe('catalogo')}>
+          <a className="marca" href={enderecoDe('painel')}>
             <span className="marca-logo" aria-hidden="true">
               <CalendarClock size={18} />
             </span>

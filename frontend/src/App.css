@@ -817,6 +817,130 @@
   }
 }
 
+/* ---------- Painel ---------- */
+
+.indicadores {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.indicador {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.indicador-icone {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 6px;
+  border-radius: 9px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.indicador-valor {
+  color: var(--text-h);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.indicador-valor small {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.indicador-nome {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.grade-recursos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.recurso {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+
+.recurso:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+.recurso-baixado {
+  opacity: 0.6;
+}
+
+.recurso-topo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.recurso-numeros {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.recurso-numeros > div {
+  display: grid;
+}
+
+.recurso-numero {
+  color: var(--text-h);
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.recurso-rotulo,
+.recurso-proxima {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.recurso-proxima strong {
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.barra {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.barra-preenchida {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+
 /* ---------- Telas menores ---------- */
 
 @media (max-width: 960px) {
@@ -842,6 +966,10 @@
 
   .grade-duas {
     grid-template-columns: 1fr;
+  }
+
+  .indicadores {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   }
 
   .formulario {
