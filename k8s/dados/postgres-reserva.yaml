@@ -1,0 +1,67 @@
+# Banco proprio do servico reserva (ADR 0006).
+# O Service headless da ao banco o nome estavel postgres-reserva.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-reserva
+spec:
+  clusterIP: None
+  selector:
+    app: postgres-reserva
+  ports:
+    - name: postgres
+      port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres-reserva
+spec:
+  serviceName: postgres-reserva
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres-reserva
+  template:
+    metadata:
+      labels:
+        app: postgres-reserva
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          env:
+            - name: POSTGRES_DB
+              value: reserva
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: credenciais
+                  key: RESERVA_DB_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: credenciais
+                  key: RESERVA_DB_PASSWORD
+            # Subdiretorio do volume: o PostgreSQL recusa diretorio de dados que nao esteja vazio.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - name: postgres
+              containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d reserva"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: dados
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: dados
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

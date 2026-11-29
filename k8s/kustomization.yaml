@@ -8,3 +8,8 @@ labels:
       app.kubernetes.io/part-of: laboratorio
 resources:
   - namespace.yaml
+  - dados/postgres-catalogo.yaml
+  - dados/postgres-reserva.yaml
+  - dados/postgres-notificacao.yaml
+  - dados/postgres-painel.yaml
+  - dados/rabbitmq.yaml

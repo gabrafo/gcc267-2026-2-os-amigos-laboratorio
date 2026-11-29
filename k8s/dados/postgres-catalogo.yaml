@@ -1,0 +1,67 @@
+# Banco proprio do servico catalogo (ADR 0006).
+# O Service headless da ao banco o nome estavel postgres-catalogo.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-catalogo
+spec:
+  clusterIP: None
+  selector:
+    app: postgres-catalogo
+  ports:
+    - name: postgres
+      port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres-catalogo
+spec:
+  serviceName: postgres-catalogo
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres-catalogo
+  template:
+    metadata:
+      labels:
+        app: postgres-catalogo
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          env:
+            - name: POSTGRES_DB
+              value: catalogo
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: credenciais
+                  key: CATALOGO_DB_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: credenciais
+                  key: CATALOGO_DB_PASSWORD
+            # Subdiretorio do volume: o PostgreSQL recusa diretorio de dados que nao esteja vazio.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - name: postgres
+              containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d catalogo"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: dados
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: dados
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
