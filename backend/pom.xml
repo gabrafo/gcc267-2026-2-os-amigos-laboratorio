@@ -27,6 +27,7 @@
 		<java.version>21</java.version>
 		<checkstyle.version>10.26.1</checkstyle.version>
 		<maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
+		<resilience4j.version>2.4.0</resilience4j.version>
 	</properties>
 
 	<build>

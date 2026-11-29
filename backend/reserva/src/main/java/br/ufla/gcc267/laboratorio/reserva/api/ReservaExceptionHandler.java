@@ -9,6 +9,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import tools.jackson.core.JacksonException;
 
+import br.ufla.gcc267.laboratorio.reserva.application.CatalogoIndisponivelException;
 import br.ufla.gcc267.laboratorio.reserva.application.ConflitoDeAgendaException;
 import br.ufla.gcc267.laboratorio.reserva.application.RecursoNaoEncontradoException;
 import br.ufla.gcc267.laboratorio.reserva.application.ReservaNaoEncontradaException;
@@ -64,6 +65,12 @@ public class ReservaExceptionHandler {
     @ExceptionHandler(SolicitacaoRecusadaException.class)
     @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
     public ErroResponse recusada(SolicitacaoRecusadaException erro) {
+        return new ErroResponse(erro.getMessage());
+    }
+
+    @ExceptionHandler(CatalogoIndisponivelException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ErroResponse catalogoIndisponivel(CatalogoIndisponivelException erro) {
         return new ErroResponse(erro.getMessage());
     }
 }

@@ -104,6 +104,20 @@ class ReservaControllerTest {
     }
 
     @Test
+    void catalogoForaDoArRetorna503SemCriarReserva() {
+        UUID lab = laboratorio();
+        catalogo.foraDoAr(true);
+        try {
+            assertThat(solicitar(lab, "DOCENTE", "14:00", "16:00"))
+                    .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
+                    .bodyJson().extractingPath("$.mensagem").asString().contains("indisponível");
+        } finally {
+            catalogo.foraDoAr(false);
+        }
+        assertThat(mvc.get().uri(URL + "?recursoId={id}", lab)).bodyJson().isLenientlyEqualTo("[]");
+    }
+
+    @Test
     void consultaExigeExatamenteUmFiltro() {
         assertThat(mvc.get().uri(URL)).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(mvc.get().uri(URL + "?recursoId={id}&solicitante=a", UUID.randomUUID()))

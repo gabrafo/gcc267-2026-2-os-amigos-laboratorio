@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import br.ufla.gcc267.laboratorio.reserva.application.CatalogoIndisponivelException;
 import br.ufla.gcc267.laboratorio.reserva.application.ConsultaCatalogo;
 import br.ufla.gcc267.laboratorio.reserva.domain.Perfil;
 
@@ -14,6 +15,7 @@ import br.ufla.gcc267.laboratorio.reserva.domain.Perfil;
 public class ConsultaCatalogoEmMemoria implements ConsultaCatalogo {
 
     private final Map<UUID, Set<Perfil>> perfisAceitos = new ConcurrentHashMap<>();
+    private volatile boolean foraDoAr;
 
     /** Cadastra um recurso disponivel, reservavel pelos perfis informados, ou por todos se nenhum. */
     public UUID recurso(Perfil... perfis) {
@@ -29,8 +31,16 @@ public class ConsultaCatalogoEmMemoria implements ConsultaCatalogo {
         return id;
     }
 
+    /** Simula o Catalogo fora do ar (true) ou de volta (false). */
+    public void foraDoAr(boolean fora) {
+        this.foraDoAr = fora;
+    }
+
     @Override
     public Situacao consultar(UUID recursoId, Perfil perfil) {
+        if (foraDoAr) {
+            throw new CatalogoIndisponivelException(new IllegalStateException("Catálogo simulado fora do ar."));
+        }
         Set<Perfil> aceitos = perfisAceitos.get(recursoId);
         if (aceitos == null) {
             return Situacao.INEXISTENTE;

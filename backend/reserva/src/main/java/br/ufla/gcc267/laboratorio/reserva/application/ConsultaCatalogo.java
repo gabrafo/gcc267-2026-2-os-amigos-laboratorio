@@ -16,5 +16,6 @@ public interface ConsultaCatalogo {
         NAO_RESERVAVEL
     }
 
+    /** Lanca CatalogoIndisponivelException se o Catalogo nao responder (ADR 0007). */
     Situacao consultar(UUID recursoId, Perfil perfil);
 }
