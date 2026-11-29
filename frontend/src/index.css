@@ -1,0 +1,99 @@
+@import '@fontsource-variable/inter';
+
+/* Tokens do tema. Claro por padrao, escuro quando o sistema pede. */
+:root {
+  --bg: #f5f6fa;
+  --surface: #ffffff;
+  --surface-2: #f0f2f8;
+  --border: #e3e6ef;
+  --text: #4a5263;
+  --text-h: #0f172a;
+  --muted: #8790a3;
+
+  --accent: #5b5bd6;
+  --accent-2: #8b5cf6;
+  --accent-soft: rgb(91 91 214 / 0.1);
+  --accent-contrast: #ffffff;
+
+  --success: #15803d;
+  --success-soft: rgb(22 163 74 / 0.12);
+  --warning: #b45309;
+  --warning-soft: rgb(217 119 6 / 0.14);
+  --danger: #dc2626;
+  --danger-soft: rgb(220 38 38 / 0.1);
+  --neutral-soft: rgb(100 116 139 / 0.12);
+
+  --radius: 14px;
+  --radius-sm: 9px;
+  --shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.05);
+  --shadow-lg: 0 12px 40px rgb(15 23 42 / 0.18);
+
+  font: 15px/1.55 'Inter Variable', system-ui, 'Segoe UI', Roboto, sans-serif;
+  font-feature-settings: 'cv11', 'ss01';
+  color-scheme: light dark;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0c0e13;
+    --surface: #14171f;
+    --surface-2: #1b1f2a;
+    --border: #262b38;
+    --text: #a7aebd;
+    --text-h: #f1f5f9;
+    --muted: #6b7385;
+
+    --accent: #8484ff;
+    --accent-2: #a78bfa;
+    --accent-soft: rgb(132 132 255 / 0.14);
+    --accent-contrast: #0c0e13;
+
+    --success: #4ade80;
+    --success-soft: rgb(74 222 128 / 0.12);
+    --warning: #fbbf24;
+    --warning-soft: rgb(251 191 36 / 0.12);
+    --danger: #f87171;
+    --danger-soft: rgb(248 113 113 / 0.12);
+    --neutral-soft: rgb(148 163 184 / 0.12);
+
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+    --shadow-lg: 0 12px 40px rgb(0 0 0 / 0.5);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--text-h);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  margin: 0;
+}
+
+p {
+  margin: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

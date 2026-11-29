@@ -1,0 +1,50 @@
+# API Gateway (ADR 0006), exposto na porta 8080 da maquina pelo NodePort (ver k8s/kind.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+spec:
+  type: NodePort
+  selector:
+    app: gateway
+  ports:
+    - name: http
+      port: 8080
+      nodePort: 30080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      labels:
+        app: gateway
+    spec:
+      containers:
+        - name: gateway
+          image: laboratorio/gateway:local
+          imagePullPolicy: Never
+          env:
+            # O resolver do nginx nao usa os dominios de busca, entao o nome dos servicos precisa
+            # ser completo. O sufixo acompanha o namespace definido em k8s/kustomization.yaml.
+            - name: SUFIXO_DNS
+              value: .laboratorio.svc.cluster.local
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10

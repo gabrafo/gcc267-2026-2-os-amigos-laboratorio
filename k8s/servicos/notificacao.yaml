@@ -1,0 +1,93 @@
+# Servico notificacao (ADR 0006). Sem porta na maquina: a API so e acessivel pelo gateway.
+apiVersion: v1
+kind: Service
+metadata:
+  name: notificacao
+spec:
+  selector:
+    app: notificacao
+  ports:
+    - name: http
+      port: 8083
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notificacao
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notificacao
+  template:
+    metadata:
+      labels:
+        app: notificacao
+    spec:
+      # Papel do depends_on do Compose: so sobe depois que o banco e o RabbitMQ aceitam conexao.
+      initContainers:
+        - name: espera-dependencias
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - >-
+              until nc -z -w 2 postgres-notificacao 5432 && nc -z -w 2 rabbitmq 5672;
+              do echo "esperando postgres-notificacao e rabbitmq"; sleep 2; done
+      containers:
+        - name: notificacao
+          # Imagem construida localmente e carregada no no pelo scripts/cluster-subir.sh.
+          image: laboratorio/notificacao:local
+          imagePullPolicy: Never
+          env:
+            - name: NOTIFICACAO_DB_HOST
+              value: postgres-notificacao
+            - name: NOTIFICACAO_DB_PORT
+              value: "5432"
+            - name: NOTIFICACAO_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: credenciais
+                  key: NOTIFICACAO_DB_USER
+            - name: NOTIFICACAO_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: credenciais
+                  key: NOTIFICACAO_DB_PASSWORD
+            - name: RABBITMQ_HOST
+              value: rabbitmq
+            - name: RABBITMQ_PORT
+              value: "5672"
+            - name: RABBITMQ_DEFAULT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: credenciais
+                  key: RABBITMQ_DEFAULT_USER
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: credenciais
+                  key: RABBITMQ_DEFAULT_PASS
+            # Expoe /actuator/health/liveness e /actuator/health/readiness, usados pelas probes.
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
+          ports:
+            - name: http
+              containerPort: 8083
+          # A JVM demora a subir: ate 3 minutos antes de as outras probes comecarem.
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10

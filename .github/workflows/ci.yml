@@ -1,0 +1,189 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+
+# Um push novo na mesma branch cancela a execucao anterior, que ja esta obsoleta.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Back-end (Java ${{ matrix.java }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        java: ['21']
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      # Historico completo: o SonarCloud usa o git blame para separar o codigo novo do antigo.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configurar JDK ${{ matrix.java }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+
+      - name: Lint (Checkstyle)
+        run: ./mvnw -B --no-transfer-progress checkstyle:check
+
+      # Todos os modulos (um por servico). Os testes de integracao sobem PostgreSQL e RabbitMQ com
+      # Testcontainers, usando o Docker que ja vem no runner. A analise roda na mesma invocacao do
+      # verify: numa invocacao separada, o Maven nao resolve o chassi no reactor e a analise dos
+      # servicos fica sem as classes dele.
+      - name: Build, testes e analise no SonarCloud
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: ./mvnw -B --no-transfer-progress verify sonar:sonar
+
+      - name: Publicar os jars dos servicos
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jars
+          path: backend/*/target/*.jar
+          retention-days: 7
+
+  frontend:
+    name: Front-end (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: ['22']
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Node ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Lint (oxlint)
+        run: npm run lint
+
+      - name: Build (tsc + vite)
+        run: npm run build
+
+      # Configuracao em frontend/sonar-project.properties.
+      - name: Analise no SonarCloud
+        uses: SonarSource/sonarqube-scan-action@v8
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          projectBaseDir: frontend
+
+      - name: Publicar o bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 7
+
+  compose:
+    name: Docker Compose
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Credenciais descartaveis, so para este job: o .env real nunca e versionado.
+      - name: Criar o .env
+        run: cp .env.example .env
+
+      - name: Build das imagens
+        run: docker compose build
+
+      - name: Subir o sistema
+        run: docker compose up -d --wait --wait-timeout 180
+
+      - name: Teste de fumaca pelo front-end
+        run: curl -fsS http://localhost:3000/api/health
+
+      # Fluxos que atravessam servicos: notificacao, painel, SAGA com compensacao, correlation-id e a
+      # queda do Catalogo.
+      - name: Teste de ponta a ponta
+        run: scripts/teste-ponta-a-ponta.sh
+
+      - name: Logs em caso de falha
+        if: failure()
+        run: docker compose logs
+
+      - name: Derrubar
+        if: always()
+        run: docker compose down -v
+
+  # O mesmo sistema e o mesmo teste de ponta a ponta, no cluster kind (ADR 0010). O runner do GitHub
+  # ja traz kind e kubectl.
+  kubernetes:
+    name: Kubernetes (kind)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Criar o .env
+        run: cp .env.example .env
+
+      - name: Versoes do kind e do kubectl
+        run: |
+          kind version
+          kubectl version --client
+
+      - name: Subir o cluster
+        run: scripts/cluster-subir.sh
+
+      - name: Teste de fumaca pelo front-end
+        run: curl -fsS http://localhost:3000/api/health
+
+      - name: Teste de ponta a ponta
+        run: AMBIENTE=k8s scripts/teste-ponta-a-ponta.sh
+
+      - name: Estado e logs em caso de falha
+        if: failure()
+        run: |
+          kubectl --context kind-laboratorio -n laboratorio get pods,services,pvc -o wide
+          kubectl --context kind-laboratorio -n laboratorio get events --sort-by=.lastTimestamp
+          for d in $(kubectl --context kind-laboratorio -n laboratorio get deployments -o name); do
+            echo "== $d"
+            kubectl --context kind-laboratorio -n laboratorio logs "$d" --all-containers --tail=200
+          done
+
+      # Container reiniciado nao derruba o teste, mas o motivo fica no log da execucao anterior.
+      - name: Log dos containers reiniciados
+        if: always()
+        run: |
+          K="kubectl --context kind-laboratorio -n laboratorio"
+          reiniciados=$($K get pods -o json \
+            | jq -r '.items[] | select(any(.status.containerStatuses[]?; .restartCount > 0)) | .metadata.name')
+          for pod in $reiniciados; do
+            echo "== $pod (execucao anterior)"
+            $K logs "$pod" --previous --tail=100 || true
+          done
+
+      - name: Derrubar
+        if: always()
+        run: scripts/cluster-derrubar.sh

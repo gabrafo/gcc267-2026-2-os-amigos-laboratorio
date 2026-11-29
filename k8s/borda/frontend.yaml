@@ -1,0 +1,49 @@
+# Front-end, exposto na porta 3000 da maquina pelo NodePort (ver k8s/kind.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+spec:
+  type: NodePort
+  selector:
+    app: frontend
+  ports:
+    - name: http
+      port: 80
+      nodePort: 30000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: laboratorio/frontend:local
+          imagePullPolicy: Never
+          env:
+            # Nome completo do gateway, pelo mesmo motivo do k8s/borda/gateway.yaml.
+            - name: SUFIXO_DNS
+              value: .laboratorio.svc.cluster.local
+          ports:
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
