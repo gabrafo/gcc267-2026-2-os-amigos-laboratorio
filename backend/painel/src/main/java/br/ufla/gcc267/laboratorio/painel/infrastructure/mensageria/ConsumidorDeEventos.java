@@ -16,6 +16,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import br.ufla.gcc267.laboratorio.chassi.correlacao.Correlacao;
 import br.ufla.gcc267.laboratorio.painel.application.PainelService;
 import br.ufla.gcc267.laboratorio.painel.domain.RecursoNoPainel;
 import br.ufla.gcc267.laboratorio.painel.domain.ReservaNoPainel;
@@ -54,6 +55,11 @@ public class ConsumidorDeEventos {
 
     @RabbitListener(queues = MensageriaPainelConfig.FILA)
     public void receber(Message mensagem) {
+        // Retoma o correlation-id de quem publicou: o log mostra a operacao inteira (ADR 0006).
+        Correlacao.executarCom(mensagem.getMessageProperties().getCorrelationId(), () -> processar(mensagem));
+    }
+
+    private void processar(Message mensagem) {
         String tipo = mensagem.getMessageProperties().getType();
         boolean deRecurso = EVENTOS_DE_RECURSO.contains(tipo);
         boolean deReserva = "ReservaConfirmada".equals(tipo) || "ReservaCancelada".equals(tipo);

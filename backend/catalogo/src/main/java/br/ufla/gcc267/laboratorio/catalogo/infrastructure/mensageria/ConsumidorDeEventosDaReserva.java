@@ -14,6 +14,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import tools.jackson.databind.json.JsonMapper;
 
 import br.ufla.gcc267.laboratorio.catalogo.application.CatalogoService;
+import br.ufla.gcc267.laboratorio.chassi.correlacao.Correlacao;
 
 /**
  * Le os eventos da Reserva no formato da SPEC 0004, com classes proprias do Catalogo (ADR 0002).
@@ -39,6 +40,11 @@ public class ConsumidorDeEventosDaReserva {
 
     @RabbitListener(queues = MensageriaCatalogoConfig.FILA)
     public void receber(Message mensagem) {
+        // Retoma o correlation-id de quem publicou: o log mostra a operacao inteira (ADR 0006).
+        Correlacao.executarCom(mensagem.getMessageProperties().getCorrelationId(), () -> processar(mensagem));
+    }
+
+    private void processar(Message mensagem) {
         String tipo = mensagem.getMessageProperties().getType();
         if (!"ManutencaoRecusada".equals(tipo)) {
             LOG.warn("Evento de tipo inesperado \"{}\" descartado.", tipo);

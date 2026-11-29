@@ -39,14 +39,14 @@ public class RelayDoOutbox {
         this.exchange = propriedades.exchange();
     }
 
-    private record Pendente(UUID id, String tipo, String routingKey, String payload) {
+    private record Pendente(UUID id, String tipo, String routingKey, String payload, String correlationId) {
     }
 
     @Scheduled(fixedDelayString = "${laboratorio.outbox.intervalo-ms:1000}")
     @Transactional
     public void publicarPendentes() {
         // SKIP LOCKED: com mais de uma instancia, cada uma pega um lote diferente.
-        List<Pendente> pendentes = jdbc.sql("SELECT id, tipo, routing_key, payload::text AS payload"
+        List<Pendente> pendentes = jdbc.sql("SELECT id, tipo, routing_key, payload::text AS payload, correlation_id"
                 + " FROM " + tabela
                 + " WHERE publicado_em IS NULL ORDER BY sequencia LIMIT :lote FOR UPDATE SKIP LOCKED")
                 .param("lote", LOTE)
@@ -54,7 +54,8 @@ public class RelayDoOutbox {
                         linha.getObject("id", UUID.class),
                         linha.getString("tipo"),
                         linha.getString("routing_key"),
-                        linha.getString("payload")))
+                        linha.getString("payload"),
+                        linha.getString("correlation_id")))
                 .list();
         if (pendentes.isEmpty()) {
             return;
@@ -81,6 +82,7 @@ public class RelayDoOutbox {
                 .setMessageId(evento.id().toString())
                 .setType(evento.tipo())
                 .setDeliveryMode(MessageDeliveryMode.PERSISTENT)
+                .setCorrelationId(evento.correlationId())
                 .build();
     }
 }

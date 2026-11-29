@@ -14,6 +14,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import br.ufla.gcc267.laboratorio.chassi.correlacao.Correlacao;
 import br.ufla.gcc267.laboratorio.notificacao.application.NotificacaoService;
 import br.ufla.gcc267.laboratorio.notificacao.domain.TipoNotificacao;
 
@@ -43,6 +44,11 @@ public class ConsumidorDeEventosDeReserva {
 
     @RabbitListener(queues = MensageriaNotificacaoConfig.FILA)
     public void receber(Message mensagem) {
+        // Retoma o correlation-id de quem publicou: o log mostra a operacao inteira (ADR 0006).
+        Correlacao.executarCom(mensagem.getMessageProperties().getCorrelationId(), () -> processar(mensagem));
+    }
+
+    private void processar(Message mensagem) {
         String tipo = mensagem.getMessageProperties().getType();
         if (!"ReservaConfirmada".equals(tipo) && !"ReservaCancelada".equals(tipo)) {
             LOG.info("Evento \"{}\" não gera notificação; descartado.", tipo);

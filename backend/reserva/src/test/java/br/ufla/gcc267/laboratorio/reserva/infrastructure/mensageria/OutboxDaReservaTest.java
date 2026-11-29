@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import br.ufla.gcc267.laboratorio.chassi.correlacao.Correlacao;
 import br.ufla.gcc267.laboratorio.reserva.CatalogoSimuladoDeTeste;
 import br.ufla.gcc267.laboratorio.reserva.ContainersDeTeste;
 import br.ufla.gcc267.laboratorio.reserva.application.ConflitoDeAgendaException;
@@ -128,6 +130,15 @@ class OutboxDaReservaTest {
                 .param("id", reserva.getId().toString())
                 .query(Boolean.class)
                 .single());
+    }
+
+    @Test
+    void correlationIdDaSolicitacaoSegueNaMensagem() {
+        AtomicReference<Reserva> reserva = new AtomicReference<>();
+        Correlacao.executarCom("solicitacao-123", () -> reserva.set(reservarBancadaNova("prof@ufla.br")));
+
+        assertThat(proximaMensagem(reserva.get().getId()).getMessageProperties().getCorrelationId())
+                .isEqualTo("solicitacao-123");
     }
 
     @Test

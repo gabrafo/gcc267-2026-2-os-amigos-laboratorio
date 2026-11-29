@@ -22,6 +22,7 @@ import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.retry.Retry;
 import io.github.resilience4j.retry.RetryConfig;
 
+import br.ufla.gcc267.laboratorio.chassi.correlacao.PropagacaoDeCorrelacao;
 import br.ufla.gcc267.laboratorio.reserva.application.CatalogoIndisponivelException;
 import br.ufla.gcc267.laboratorio.reserva.application.ConsultaCatalogo;
 import br.ufla.gcc267.laboratorio.reserva.domain.Perfil;
@@ -63,7 +64,11 @@ public class ConsultaCatalogoHttp implements ConsultaCatalogo {
         JdkClientHttpRequestFactory fabrica = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(TIMEOUT_DE_CONEXAO).build());
         fabrica.setReadTimeout(timeoutDeResposta);
-        this.catalogo = RestClient.builder().baseUrl(url).requestFactory(fabrica).build();
+        this.catalogo = RestClient.builder()
+                .baseUrl(url)
+                .requestFactory(fabrica)
+                .requestInterceptor(new PropagacaoDeCorrelacao())
+                .build();
 
         this.retry = Retry.of("catalogo", RetryConfig.custom()
                 .maxAttempts(TENTATIVAS)

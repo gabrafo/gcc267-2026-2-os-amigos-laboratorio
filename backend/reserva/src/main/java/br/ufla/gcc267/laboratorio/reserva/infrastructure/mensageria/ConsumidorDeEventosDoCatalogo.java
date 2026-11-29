@@ -13,6 +13,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import br.ufla.gcc267.laboratorio.chassi.correlacao.Correlacao;
 import br.ufla.gcc267.laboratorio.reserva.application.ReservaService;
 
 /**
@@ -39,6 +40,11 @@ public class ConsumidorDeEventosDoCatalogo {
 
     @RabbitListener(queues = MensageriaReservaConfig.FILA)
     public void receber(Message mensagem) {
+        // Retoma o correlation-id de quem publicou: o log mostra a operacao inteira (ADR 0006).
+        Correlacao.executarCom(mensagem.getMessageProperties().getCorrelationId(), () -> processar(mensagem));
+    }
+
+    private void processar(Message mensagem) {
         String tipo = mensagem.getMessageProperties().getType();
         if (!"RecursoEnviadoParaManutencao".equals(tipo)) {
             LOG.warn("Evento de tipo inesperado \"{}\" descartado.", tipo);
